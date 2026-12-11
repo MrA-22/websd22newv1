@@ -520,22 +520,19 @@ export default function Home({ initial = null }) {
         <h2 className="mb-5 text-xl font-bold text-slate-900 sm:text-2xl">
           Lokasi Sekolah
         </h2>
-        <Card className="p-6">
-          <p className="text-sm text-slate-600">
-            {id?.alamat || id?.nama_sekolah || "UPTD SD Negeri 22 Parepare"}
-          </p>
-          <a
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        <Card className="overflow-hidden">
+          <iframe
+            title="Peta lokasi sekolah"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            src={`https://www.google.com/maps?q=${encodeURIComponent(
               id?.nama_sekolah
                 ? `${id.nama_sekolah} Parepare`
-                : "UPTD SD Negeri 22 Parepare",
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-          >
-            Buka di Google Maps
-          </a>
+                : "UPTD SD Negeri 22 Kota Parepare",
+            )}&ll=-4.004747,119.6419765&z=17&output=embed`}
+            className="h-64 w-full border-0 sm:h-80 lg:h-96"
+            allowFullScreen
+          />
         </Card>
       </section>
 
