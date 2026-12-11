@@ -332,6 +332,7 @@ export default function Home({ initial = null }) {
     initialData: initial,
   });
   const [selectedArtikel, setSelectedArtikel] = useState(null);
+  const [showMap, setShowMap] = useState(false);
 
   const guruList = data?.guru || [];
   const artikelList = data?.artikel || [];
