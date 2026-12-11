@@ -1,0 +1,102 @@
+"use client"
+
+import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar } from "react-icons/hi"
+import { getSiswaSaya } from "../lib/api"
+import { useAuth } from "../lib/auth"
+import { useQuery } from "../lib/hooks"
+import { nilaiColor, tanggal } from "../lib/format"
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui"
+
+export default function OrangTua() {
+  const { logout } = useAuth()
+  // Hanya data anak sendiri (bukan seluruh siswa) → cepat & aman
+  const { data, loading, error, refetch } = useQuery("/siswa-saya", getSiswaSaya)
+
+  if (error && !data) return <div className="mx-auto max-w-2xl py-16"><ErrorState error={error} onRetry={refetch} /></div>
+
+  const s = data?.siswa
+  const rata = data?.rata_rata
+  const status = rata == null ? null : rata >= 75 ? { text: "Baik", color: "green" } : { text: "Perlu peningkatan", color: "amber" }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6 sm:py-12">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="gradient-text text-2xl font-extrabold sm:text-3xl">Dashboard Orang Tua</h1>
+          <p className="text-sm text-slate-500">Pantau hasil belajar anak Anda</p>
+        </div>
+        <Button variant="secondary" size="sm" icon={HiOutlineLogout} onClick={logout}>Keluar</Button>
+      </div>
+
+      <Card className="overflow-hidden p-0">
+        {loading && !s ? (
+          <div className="p-6">
+            <Skeleton className="mx-auto h-64 w-52 rounded-2xl" />
+            <Skeleton className="mx-auto mt-4 h-6 w-48" />
+          </div>
+        ) : (
+          <div className="flex flex-col items-center text-center">
+            <div className="flex w-full justify-center bg-slate-100 p-5 sm:p-6">
+              {s?.foto_url ? (
+                <img
+                  src={s.foto_url}
+                  alt={s.nama_siswa || "Foto Siswa"}
+                  className="h-64 w-52 rounded-2xl object-cover object-top shadow-sm sm:h-72 sm:w-56"
+                />
+              ) : (
+                <Avatar src={null} name={s?.nama_siswa} size="h-36 w-36 text-3xl" />
+              )}
+            </div>
+
+            <div className="w-full border-t border-slate-100 px-5 py-4 sm:py-5">
+              <p className="text-xl font-bold text-slate-900">{s?.nama_siswa}</p>
+              <p className="mt-1 text-sm font-medium text-blue-600">
+                NISN {s?.nisn} · Kelas {s?.kelas?.nama_kelas || "-"}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">Lahir {tanggal(s?.tgll_siswa)}</p>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <Card className="p-4 text-center">
+          <HiOutlineAcademicCap className="mx-auto h-6 w-6 text-blue-600" />
+          <p className="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">Rata-rata</p>
+          {loading && !data ? <Skeleton className="mx-auto mt-1 h-8 w-16" /> : <p className={`text-3xl font-extrabold ${rata == null ? "text-slate-300" : nilaiColor(rata)}`}>{rata ?? "-"}</p>}
+          {status && <Badge color={status.color} className="mt-1">{status.text}</Badge>}
+        </Card>
+        <Card className="p-4 text-center">
+          <HiOutlineStar className="mx-auto h-6 w-6 text-amber-500" />
+          <p className="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">Peringkat Kelas</p>
+          {loading && !data ? <Skeleton className="mx-auto mt-1 h-8 w-16" /> : (
+            <p className="text-3xl font-extrabold text-slate-900">{data?.peringkat ?? "-"}<span className="text-base font-semibold text-slate-400">{data?.jumlah_dinilai ? ` / ${data.jumlah_dinilai}` : ""}</span></p>
+          )}
+        </Card>
+      </div>
+
+      <Card className="overflow-hidden">
+        <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-bold text-slate-900">Nilai Mata Pelajaran</h2></div>
+        {loading && !data ? (
+          <div className="space-y-3 p-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10" />)}</div>
+        ) : !data.nilai.length ? (
+          <EmptyState icon={HiOutlineChartBar} title="Nilai belum tersedia" text="Nilai akan tampil setelah diinput oleh wali kelas." />
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {data.nilai.map((n) => (
+              <li key={n.mata_pelajaran} className="px-5 py-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium text-slate-800">{n.mata_pelajaran}</span>
+                  <span className={`text-lg font-bold ${nilaiColor(n.nilai)}`}>{n.nilai}</span>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500" style={{ width: `${Math.min(100, n.nilai)}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}

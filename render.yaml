@@ -1,0 +1,25 @@
+# Contoh Blueprint Render. Isi variabel bertanda sync:false lewat dashboard (jangan tulis rahasia di file ini).
+services:
+  - type: web
+    name: sd22-api
+    runtime: docker
+    rootDir: BackEndGo
+    healthCheckPath: /up
+    envVars:
+      - { key: PUBLIC_URL, sync: false }          # https://sd22-api.onrender.com
+      - { key: API_TOKEN_SECRET, sync: false }    # string acak >= 16 karakter
+      - { key: DB_HOST, sync: false }
+      - { key: DB_PORT, value: "6543" }
+      - { key: DB_DATABASE, value: postgres }
+      - { key: DB_USERNAME, sync: false }
+      - { key: DB_PASSWORD, sync: false }
+      - { key: CORS_ALLOWED_ORIGINS, sync: false } # alamat frontend
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SERVICE_ROLE_KEY, sync: false }
+
+  - type: web
+    name: sd22-web
+    runtime: docker
+    rootDir: FrontEndNext
+    envVars:
+      - { key: NEXT_PUBLIC_API_URL, sync: false } # https://sd22-api.onrender.com/api

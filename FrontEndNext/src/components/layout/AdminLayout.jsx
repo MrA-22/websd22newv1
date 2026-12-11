@@ -1,0 +1,214 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { AnimatePresence, motion } from "framer-motion"
+import clsx from "clsx"
+import {
+  HiOutlineBookOpen, HiOutlineCalendar, HiOutlineChartBar, HiOutlineHome, HiOutlineLogout,
+  HiOutlineMenu, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineUserGroup, HiOutlineUsers, HiOutlineX,
+  HiOutlineExternalLink, HiOutlineKey, HiOutlineBell,
+} from "react-icons/hi"
+import { useAuth } from "../../lib/auth"
+import { getIdentitas, getJumlahNotifikasi } from "../../lib/api"
+import { useQuery, useScrollLock, useEscape } from "../../lib/hooks"
+import { Avatar, Skeleton } from "../ui"
+
+const MENUS = {
+  admin: [
+    { section: "Utama", items: [
+      { to: "/adminhome", label: "Dashboard", icon: HiOutlineHome, match: ["/adminhome"] },
+    ] },
+    { section: "Data Sekolah", items: [
+      { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
+      { to: "/gurupanel", label: "Data Guru", icon: HiOutlineUsers, match: ["/gurupanel", "/addguru", "/ubahguru"] },
+      { to: "/jadwalpanel", label: "Jadwal Pelajaran", icon: HiOutlineCalendar, match: ["/jadwalpanel"] },
+      { to: "/nilaipanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaipanel", "/addnilai"] },
+    ] },
+    { section: "Konten & Pengaturan", items: [
+      { to: "/artikelpanel", label: "Artikel", icon: HiOutlineNewspaper, match: ["/artikelpanel", "/addartikel", "/ubahartikel"] },
+      { to: "/latarsekolah", label: "Profil Sekolah", icon: HiOutlineOfficeBuilding, match: ["/latarsekolah"] },
+    ] },
+    { section: "Keamanan", items: [
+      { to: "/akun", label: "Auth", icon: HiOutlineKey, match: ["/akun"] },
+      { to: "/notifikasi", label: "Notifikasi", icon: HiOutlineBell, match: ["/notifikasi"], badge: true },
+    ] },
+  ],
+  guru: [
+    { section: "Utama", items: [
+      { to: "/guru", label: "Dashboard", icon: HiOutlineHome, match: ["/guru"] },
+    ] },
+    { section: "Data Sekolah", items: [
+      { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel"] },
+      { to: "/nilaispanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaispanel", "/addsnilai"] },
+    ] },
+  ],
+}
+
+function SidebarContent({ onNavigate, notif = 0 }) {
+  const { role, user, logout } = useAuth()
+  const pathname = usePathname()
+  const { data: identitas, loading } = useQuery("/identitas", getIdentitas, { persist: true })
+
+  const sections = MENUS[role] || []
+  const name = role === "guru" ? user?.nama_guru : user?.username
+  const isActive = (item) => item.match.some((m) => pathname === m || pathname.startsWith(m + "/"))
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-3 px-5 py-5">
+        <img src="/tutwuri.png" alt="" className="h-9 w-9 shrink-0 object-contain" />
+        <div className="min-w-0">
+          {loading ? <Skeleton className="h-4 w-28" /> : (
+            <p className="truncate text-sm font-bold text-slate-900">{identitas?.nama_sekolah || "Sekolah"}</p>
+          )}
+          <p className="text-xs text-slate-500">{role === "admin" ? "Panel Admin" : "Panel Guru"}</p>
+        </div>
+      </div>
+
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Menu utama">
+        {sections.map((sec) => (
+          <div key={sec.section}>
+            <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{sec.section}</p>
+            <ul className="space-y-0.5">
+              {sec.items.map((item) => {
+                const active = isActive(item)
+                return (
+                  <li key={item.to}>
+                    <Link
+                      href={item.to}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className={clsx(
+                        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                        active ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      )}
+                    >
+                      <item.icon className="h-5 w-5 shrink-0" />
+                      <span className="flex-1">{item.label}</span>
+                      {item.badge && notif > 0 && (
+                        <span className={clsx("min-w-[1.25rem] rounded-full px-1.5 text-center text-xs font-bold leading-5", active ? "bg-white text-blue-700" : "bg-red-500 text-white")}>{notif > 99 ? "99+" : notif}</span>
+                      )}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="space-y-1 border-t border-slate-100 p-3">
+        <Link href="/" onClick={onNavigate} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
+          <HiOutlineExternalLink className="h-5 w-5" /> Lihat Website
+        </Link>
+        <div className="flex items-center gap-3 rounded-xl px-3 py-2">
+          <Avatar name={name} src={user?.foto_url} size="h-9 w-9" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-800">{name}</p>
+            <p className="text-xs capitalize text-slate-500">{role}</p>
+          </div>
+          <button onClick={logout} aria-label="Keluar" title="Keluar"
+            className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600">
+            <HiOutlineLogout className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+export default function AdminLayout({ children }) {
+  const { role } = useAuth()
+  const pathname = usePathname()
+  const [open, setOpen] = useState(false)
+  const [notif, setNotif] = useState(0)
+  const burgerRef = useRef(null)
+  const closeRef = useRef(null)
+
+  useEffect(() => {
+    if (role !== "admin") return
+    let alive = true
+    const load = () => getJumlahNotifikasi().then((r) => alive && setNotif(r?.jumlah || 0)).catch(() => {})
+    load()
+    const timer = setInterval(load, 20000)
+    window.addEventListener("notif:refresh", load)
+    return () => {
+      alive = false
+      clearInterval(timer)
+      window.removeEventListener("notif:refresh", load)
+    }
+  }, [role, pathname])
+
+  useScrollLock(open)
+  useEscape(() => setOpen(false), open)
+  useEffect(() => {
+    setOpen(false)
+    window.scrollTo({ top: 0 })
+  }, [pathname])
+  useEffect(() => {
+    if (open) closeRef.current?.focus()
+  }, [open])
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)")
+    const onChange = (e) => e.matches && setOpen(false)
+    mq.addEventListener("change", onChange)
+    return () => mq.removeEventListener("change", onChange)
+  }, [])
+
+  return (
+    <div className="min-h-dvh bg-slate-50">
+      <a href="#konten" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-lift">
+        Lewati ke konten
+      </a>
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-slate-200 bg-white lg:block">
+        <SidebarContent notif={notif} />
+      </aside>
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
+        <div className="flex h-14 items-center gap-3 px-4">
+          <button
+            ref={burgerRef}
+            onClick={() => setOpen(true)}
+            aria-label="Buka menu"
+            aria-expanded={open}
+            aria-controls="drawer-menu"
+            className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 active:scale-95"
+          >
+            <HiOutlineMenu className="h-6 w-6" />
+            {notif > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+          </button>
+          <div className="flex min-w-0 items-center gap-2">
+            <img src="/tutwuri.png" alt="" className="h-7 w-7 object-contain" />
+            <span className="gradient-text truncate text-base font-bold">{role === "admin" ? "Panel Admin" : "Panel Guru"}</span>
+          </div>
+        </div>
+      </header>
+      <AnimatePresence onExitComplete={() => burgerRef.current?.focus()}>
+        {open && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <motion.div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setOpen(false)}
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+            <motion.aside
+              id="drawer-menu" role="dialog" aria-modal="true" aria-label="Menu"
+              className="absolute inset-y-0 left-0 flex w-[85%] max-w-xs flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-lift"
+              initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }}
+              transition={{ type: "tween", duration: 0.22, ease: "easeOut" }}
+            >
+              <button ref={closeRef} onClick={() => setOpen(false)} aria-label="Tutup menu"
+                className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100">
+                <HiOutlineX className="h-6 w-6" />
+              </button>
+              <SidebarContent notif={notif} onNavigate={() => setOpen(false)} />
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <main id="konten" className="lg:pl-64">
+        <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+          {children}
+        </div>
+      </main>
+    </div>
+  )
+}

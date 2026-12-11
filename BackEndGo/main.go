@@ -1,0 +1,216 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "time/tzdata"
+)
+
+type App struct {
+	db    *sql.DB
+	cfg   Config
+	cache *Cache
+	loc   *time.Location
+}
+
+func main() {
+	cfg := loadConfig()
+	if len(cfg.Secret) < 16 {
+		log.Fatal("API_TOKEN_SECRET (atau APP_KEY) wajib diisi, minimal 16 karakter")
+	}
+
+	db, err := sql.Open("pgx", cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("buka database: %v", err)
+	}
+	db.SetMaxOpenConns(10)
+	db.SetMaxIdleConns(5)
+	db.SetConnMaxLifetime(30 * time.Minute)
+
+	loc, err := time.LoadLocation(cfg.SchoolTZ)
+	if err != nil {
+		loc = time.UTC
+	}
+
+	app := &App{db: db, cfg: cfg, cache: newCache(), loc: loc}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	if err := db.PingContext(ctx); err != nil {
+		log.Printf("PERINGATAN: database belum terhubung: %v", err)
+	} else {
+		app.ensureSchema(ctx)
+		app.ensureIndexes(ctx)
+	}
+	cancel()
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           app.routes(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       40 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
+	go func() {
+		log.Printf("SD22 API berjalan di :%s", cfg.Port)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server: %v", err)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
+
+	shutdownCtx, done := context.WithTimeout(context.Background(), 15*time.Second)
+	defer done()
+	_ = srv.Shutdown(shutdownCtx)
+	_ = db.Close()
+}
+
+func (a *App) routes() http.Handler {
+	mux := http.NewServeMux()
+	login := newLimiter(10, time.Minute)
+	sandi := newLimiter(20, time.Minute)
+	pub := func(h http.HandlerFunc) http.HandlerFunc { return publicCache(60, h) }
+	adminGuru := a.auth("admin", "guru")
+	admin := a.auth("admin")
+
+	mux.HandleFunc("GET /up", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, M{"status": "ok"})
+	})
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, M{"app": "SD22 API", "status": "ok"})
+	})
+
+	files := http.StripPrefix("/uploads/", http.FileServer(http.Dir(a.cfg.UploadDir)))
+	mux.HandleFunc("GET /uploads/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=2592000, immutable")
+		files.ServeHTTP(w, r)
+	})
+
+	mux.HandleFunc("POST /api/login", login.wrap(a.login))
+	mux.HandleFunc("POST /api/ortu/minta-sandi", sandi.wrap(a.sandiMinta))
+	mux.HandleFunc("POST /api/ortu/status-sandi", sandi.wrap(a.sandiStatus))
+	mux.HandleFunc("POST /api/ortu/ganti-sandi", sandi.wrap(a.sandiGanti))
+	mux.HandleFunc("GET /api/me", a.auth("admin", "guru", "siswa")(a.me))
+
+	mux.HandleFunc("GET /api/beranda", pub(a.beranda))
+	mux.HandleFunc("GET /api/identitas", pub(a.identitasGet))
+	mux.HandleFunc("GET /api/latar", pub(a.latarGet))
+	mux.HandleFunc("GET /api/artikel", pub(a.artikelList))
+	mux.HandleFunc("GET /api/artikel/{id}", pub(a.artikelShow))
+	mux.HandleFunc("GET /api/guru", pub(a.guruList))
+
+	mux.HandleFunc("GET /api/akun/admin", admin(a.akunAdminList))
+	mux.HandleFunc("POST /api/akun/admin", admin(a.akunAdminStore))
+	mux.HandleFunc("PUT /api/akun/admin/{id}", admin(a.akunAdminUpdate))
+	mux.HandleFunc("DELETE /api/akun/admin/{id}", admin(a.akunAdminDelete))
+	mux.HandleFunc("GET /api/akun/guru", admin(a.akunGuruList))
+	mux.HandleFunc("PUT /api/akun/guru/{id}", admin(a.akunSetSandi("guru", "id_guru")))
+	mux.HandleFunc("GET /api/notifikasi/jumlah", admin(a.notifJumlah))
+	mux.HandleFunc("GET /api/notifikasi", admin(a.notifList))
+	mux.HandleFunc("POST /api/notifikasi/{id}/izinkan", admin(a.notifUbah("disetujui", "Izin ganti sandi diberikan")))
+	mux.HandleFunc("POST /api/notifikasi/{id}/tolak", admin(a.notifUbah("ditolak", "Permintaan ditolak")))
+	mux.HandleFunc("GET /api/akun/siswa", admin(a.akunSiswaList))
+	mux.HandleFunc("PUT /api/akun/siswa/{id}", admin(a.akunSetSandi("siswa", "id_siswa")))
+
+	mux.HandleFunc("GET /api/siswa-saya", a.auth("siswa")(a.siswaSaya))
+
+	mux.HandleFunc("GET /api/dashboard", adminGuru(a.dashboard))
+	mux.HandleFunc("GET /api/siswa", adminGuru(a.siswaList))
+	mux.HandleFunc("GET /api/siswa/{id}", adminGuru(a.siswaShow))
+	mux.HandleFunc("GET /api/kelas", adminGuru(a.kelasList))
+	mux.HandleFunc("GET /api/mapel", adminGuru(a.mapelList))
+	mux.HandleFunc("GET /api/nilai", adminGuru(a.nilaiList))
+	mux.HandleFunc("POST /api/nilai", adminGuru(a.nilaiStore))
+	mux.HandleFunc("PUT /api/nilai/{id}", adminGuru(a.nilaiUpdate))
+	mux.HandleFunc("GET /api/rekap-kelas", adminGuru(a.rekapKelas))
+	mux.HandleFunc("GET /api/rekap-nilai", adminGuru(a.rekapSiswa))
+	mux.HandleFunc("GET /api/jadwal", adminGuru(a.jadwalList))
+	mux.HandleFunc("GET /api/jadwal-hari-ini", adminGuru(a.jadwalHariIni))
+
+	mux.HandleFunc("POST /api/guru/ubah-jabatan", admin(a.guruSetKepala))
+	mux.HandleFunc("GET /api/guru/{id}", admin(a.guruShow))
+	mux.HandleFunc("POST /api/guru", admin(a.guruStore))
+	mux.HandleFunc("POST /api/guru/{id}", admin(a.guruUpdate))
+	mux.HandleFunc("DELETE /api/guru/{id}", admin(a.guruDelete))
+
+	mux.HandleFunc("POST /api/siswa", admin(a.siswaStore))
+	mux.HandleFunc("POST /api/siswa/{id}", admin(a.siswaUpdate))
+	mux.HandleFunc("DELETE /api/siswa/{id}", admin(a.siswaDelete))
+
+	mux.HandleFunc("POST /api/kelas", admin(a.kelasStore))
+	mux.HandleFunc("PUT /api/kelas/{id}", admin(a.kelasUpdate))
+	mux.HandleFunc("POST /api/mapel", admin(a.mapelStore))
+
+	mux.HandleFunc("DELETE /api/nilai/kelas/{id}", admin(a.nilaiResetKelas))
+	mux.HandleFunc("DELETE /api/nilai/{id}", admin(a.nilaiDelete))
+
+	mux.HandleFunc("POST /api/jadwal", admin(a.jadwalStore))
+	mux.HandleFunc("POST /api/jadwal/reset", admin(a.jadwalReset))
+	mux.HandleFunc("DELETE /api/jadwal/{id}", admin(a.jadwalDelete))
+
+	mux.HandleFunc("POST /api/identitas/update", admin(a.identitasUpdate))
+	mux.HandleFunc("POST /api/latar/update", admin(a.latarUpdate))
+
+	mux.HandleFunc("POST /api/artikel", admin(a.artikelStore))
+	mux.HandleFunc("POST /api/artikel/{id}", admin(a.artikelUpdate))
+	mux.HandleFunc("DELETE /api/artikel/{id}", admin(a.artikelDelete))
+
+	return recoverer(a.cors(gzipMiddleware(mux)))
+}
+
+func (a *App) ensureSchema(ctx context.Context) {
+	stmts := []string{
+		`ALTER TABLE guru ADD COLUMN IF NOT EXISTS password TEXT`,
+		`ALTER TABLE siswa ADD COLUMN IF NOT EXISTS password TEXT`,
+		`CREATE TABLE IF NOT EXISTS permintaan_sandi (
+			id BIGSERIAL PRIMARY KEY,
+			id_siswa BIGINT NOT NULL,
+			token_hash TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'menunggu',
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			disetujui TIMESTAMPTZ
+		)`,
+		`ALTER TABLE permintaan_sandi ADD COLUMN IF NOT EXISTS selesai TIMESTAMPTZ`,
+		`CREATE INDEX IF NOT EXISTS idx_permintaan_sandi_siswa ON permintaan_sandi (id_siswa, status)`,
+	}
+	for _, s := range stmts {
+		if _, err := a.db.ExecContext(ctx, s); err != nil {
+			log.Printf("skema dilewati: %v", err)
+		}
+	}
+}
+
+func (a *App) ensureIndexes(ctx context.Context) {
+	stmts := []string{
+		`CREATE INDEX IF NOT EXISTS idx_jadwal_kelas_hari ON jadwal (kelas_id, hari)`,
+		`CREATE INDEX IF NOT EXISTS idx_jadwal_guru_hari ON jadwal (guru_id, hari)`,
+		`CREATE INDEX IF NOT EXISTS idx_jadwal_hari_jam ON jadwal (hari, jam_mulai)`,
+		`CREATE INDEX IF NOT EXISTS idx_nilai_siswa ON rekap_nilai (id_siswa)`,
+		`CREATE INDEX IF NOT EXISTS idx_nilai_kelas ON rekap_nilai (id_kelas)`,
+		`CREATE INDEX IF NOT EXISTS idx_nilai_mapel ON rekap_nilai (id_mapel)`,
+		`CREATE INDEX IF NOT EXISTS idx_siswa_kelas ON siswa (id_kelas)`,
+		`CREATE INDEX IF NOT EXISTS idx_siswa_nama ON siswa (nama_siswa)`,
+		`CREATE INDEX IF NOT EXISTS idx_artikel_tanggal ON artikel (tanggal_upload)`,
+		`CREATE INDEX IF NOT EXISTS idx_guru_nama ON guru (nama_guru)`,
+		`CREATE INDEX IF NOT EXISTS idx_kelas_wali ON kelas (wali_kelas)`,
+		`CREATE INDEX IF NOT EXISTS idx_admin_username ON admin (username)`,
+	}
+	for _, s := range stmts {
+		if _, err := a.db.ExecContext(ctx, s); err != nil {
+			log.Printf("index dilewati: %v", err)
+		}
+	}
+}
