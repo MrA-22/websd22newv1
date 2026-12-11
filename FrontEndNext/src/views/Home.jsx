@@ -130,7 +130,6 @@ function AparatInfiniteTrack({ guruList }) {
   const startScrollLeftRef = useRef(0);
   const [dragging, setDragging] = useState(false);
 
-  // Gandakan 3x agar saat sampai aparat terakhir langsung menyambung ke aparat pertama tanpa putus
   const loopItems = useMemo(() => {
     if (!guruList.length) return [];
     return [...guruList, ...guruList, ...guruList];
@@ -326,13 +325,11 @@ function ArtikelModal({ artikel, onClose }) {
 }
 
 export default function Home({ initial = null }) {
-  // 1 request untuk seluruh beranda; data lama tampil seketika, lalu diperbarui diam-diam
   const { data, loading, error, refetch } = useQuery("/beranda", getBeranda, {
     persist: true,
     initialData: initial,
   });
   const [selectedArtikel, setSelectedArtikel] = useState(null);
-  const [showMap, setShowMap] = useState(false);
 
   const guruList = data?.guru || [];
   const artikelList = data?.artikel || [];
@@ -452,9 +449,8 @@ export default function Home({ initial = null }) {
         ))}
       </section>
 
-      {/* ===== ARTIKEL (KIRI, SEMUA + SCROLL ATAS BAWAH) & APARAT SEKOLAH (KANAN, GESER LOOP) ===== */}
+      {/* ===== ARTIKEL & APARAT SEKOLAH ===== */}
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-        {/* KIRI: ARTIKEL (SEMUA ARTIKEL KE BAWAH, SCROLL ATAS-BAWAH) */}
         <div className="min-w-0 lg:col-span-6">
           <div className="mb-5 flex items-center justify-between gap-2">
             <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
@@ -487,7 +483,6 @@ export default function Home({ initial = null }) {
           )}
         </div>
 
-        {/* KANAN: APARAT SEKOLAH (GESER KIRI KANAN TANPA PUTUS) */}
         <div className="min-w-0 lg:col-span-6">
           <div className="mb-5 flex items-center justify-between gap-2">
             <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
@@ -525,11 +520,7 @@ export default function Home({ initial = null }) {
             title="Peta lokasi sekolah"
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
-            src={`https://www.google.com/maps?q=${encodeURIComponent(
-              id?.nama_sekolah
-                ? `${id.nama_sekolah} Parepare`
-                : "UPTD SD Negeri 22 Kota Parepare",
-            )}&ll=-4.004747,119.6419765&z=17&output=embed`}
+            src="https://www.google.com/maps?q=-4.004747,119.6419765&z=17&output=embed"
             className="h-64 w-full border-0 sm:h-80 lg:h-96"
             allowFullScreen
           />
