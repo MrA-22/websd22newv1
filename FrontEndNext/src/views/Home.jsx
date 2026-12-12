@@ -395,21 +395,6 @@ export default function Home({ initial = null }) {
             <p className="mt-2 max-w-xl text-xs font-semibold text-white [text-shadow:0_1px_10px_rgba(0,0,0,0.85)] sm:mt-4 sm:text-base">
               {id?.alamat_sekolah}
             </p>
-
-            <div className="mt-6 flex flex-wrap justify-center gap-3 sm:mt-8">
-              <Link
-                href="/artikel"
-                className="btn btn-primary btn-lg shadow-md"
-              >
-                Baca Artikel
-              </Link>
-              <Link
-                href="/loginorangtua"
-                className="btn btn-secondary btn-lg bg-white/95 shadow-md"
-              >
-                Portal Orang Tua
-              </Link>
-            </div>
           </div>
         </div>
 
