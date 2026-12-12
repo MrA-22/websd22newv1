@@ -85,8 +85,8 @@ function ArtikelCard({ a, onSelect }) {
 
 function AparatCard({ g }) {
   return (
-    <div className="card group flex h-full w-[calc((100%-1rem)/3)] shrink-0 snap-start select-none flex-col overflow-hidden transition hover:-translate-y-1 hover:shadow-lift lg:w-[calc((100%-2rem)/3)]">
-      <div className="h-28 w-full shrink-0 overflow-hidden bg-slate-100 sm:h-48 lg:h-64">
+    <div className="card group flex h-full w-[calc((100%-1rem)/3)] shrink-0 snap-start select-none flex-col overflow-hidden bg-white transition hover:-translate-y-1 hover:shadow-lift lg:w-[calc((100%-2rem)/3)]">
+      <div className="flex aspect-[3/4] w-full shrink-0 items-center justify-center overflow-hidden bg-slate-50 p-1.5 sm:aspect-[4/5] sm:p-2.5 lg:h-64 lg:aspect-auto lg:p-0">
         {g?.foto_url ? (
           <img
             src={g.foto_url}
@@ -94,7 +94,7 @@ function AparatCard({ g }) {
             loading="lazy"
             decoding="async"
             draggable={false}
-            className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105"
+            className="h-full w-full object-contain transition duration-300 group-hover:scale-105 lg:object-cover lg:object-top"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
