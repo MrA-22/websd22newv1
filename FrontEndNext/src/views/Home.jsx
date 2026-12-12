@@ -85,8 +85,8 @@ function ArtikelCard({ a, onSelect }) {
 
 function AparatCard({ g }) {
   return (
-    <div className="card group flex h-full w-[72vw] max-w-[260px] shrink-0 snap-start select-none flex-col overflow-hidden transition hover:-translate-y-1 hover:shadow-lift sm:w-[calc((100%-1rem)/2)] sm:max-w-none lg:w-[calc((100%-2rem)/3)]">
-      <div className="h-44 w-full shrink-0 overflow-hidden bg-slate-100 sm:h-64">
+    <div className="card group flex h-full w-[calc((100%-1rem)/3)] shrink-0 snap-start select-none flex-col overflow-hidden bg-white transition hover:-translate-y-1 hover:shadow-lift lg:w-[calc((100%-2rem)/3)]">
+      <div className="flex aspect-[3/4] w-full shrink-0 items-center justify-center overflow-hidden bg-slate-50 p-1.5 sm:aspect-[4/5] sm:p-2.5 lg:h-64 lg:aspect-auto lg:p-0">
         {g?.foto_url ? (
           <img
             src={g.foto_url}
@@ -94,27 +94,27 @@ function AparatCard({ g }) {
             loading="lazy"
             decoding="async"
             draggable={false}
-            className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105"
+            className="h-full w-full object-contain transition duration-300 group-hover:scale-105 lg:object-cover lg:object-top"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
             <Avatar
               src={null}
               name={g?.nama_guru}
-              size="h-20 w-20 text-xl sm:h-24 sm:w-24 sm:text-2xl"
+              size="h-12 w-12 text-sm sm:h-20 sm:w-20 sm:text-xl lg:h-24 lg:w-24 lg:text-2xl"
             />
           </div>
         )}
       </div>
-      <div className="flex flex-1 flex-col justify-center p-3.5 sm:p-5">
-        <p className="line-clamp-1 text-xs font-medium text-blue-600">
+      <div className="flex flex-1 flex-col justify-center p-2.5 sm:p-4 lg:p-5">
+        <p className="line-clamp-1 text-[10px] font-medium text-blue-600 sm:text-xs">
           {g?.jabatan}
         </p>
-        <h3 className="mt-1 line-clamp-1 text-sm font-bold text-slate-900 sm:text-lg">
+        <h3 className="mt-0.5 line-clamp-1 text-xs font-bold text-slate-900 sm:mt-1 sm:text-base lg:text-lg">
           {g?.nama_guru}
         </h3>
         {g?.mengajar && (
-          <p className="mt-1 line-clamp-2 text-xs text-slate-500 sm:mt-1.5 sm:text-sm">
+          <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-500 sm:mt-1.5 sm:text-xs lg:text-sm">
             {g.mengajar}
           </p>
         )}
@@ -167,8 +167,8 @@ function AparatInfiniteTrack({ guruList }) {
       if (!el || isDraggingRef.current) return;
       const firstCard = el.firstElementChild;
       const step = firstCard
-        ? firstCard.getBoundingClientRect().width + 12
-        : 220;
+        ? firstCard.getBoundingClientRect().width + 8
+        : 120;
       el.scrollBy({ left: step, behavior: "smooth" });
     }, AUTO_NEXT_MS);
     return () => clearInterval(timer);
@@ -225,7 +225,7 @@ function AparatInfiniteTrack({ guruList }) {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className={`flex w-full max-w-full touch-pan-y gap-3 overflow-x-auto pb-1 sm:gap-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+      className={`flex w-full max-w-full touch-pan-y gap-2 overflow-x-auto pb-1 sm:gap-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
         dragging ? "cursor-grabbing" : "cursor-grab snap-x snap-mandatory"
       }`}
     >
@@ -332,7 +332,7 @@ export default function Home({ initial = null }) {
   const [selectedArtikel, setSelectedArtikel] = useState(null);
 
   const guruList = data?.guru || [];
-  const artikelList = data?.artikel || [];
+  const artikelList = (data?.artikel || []).slice(0, 2);
 
   if (error && !data)
     return (
@@ -471,7 +471,7 @@ export default function Home({ initial = null }) {
               Belum ada artikel.
             </Card>
           ) : (
-            <div className="flex max-h-[340px] touch-pan-y overscroll-contain flex-col gap-3 overflow-y-auto pr-1.5 [-webkit-overflow-scrolling:touch]">
+            <div className="flex max-h-[260px] touch-pan-y overscroll-contain flex-col gap-3 overflow-y-auto pr-1.5 [-webkit-overflow-scrolling:touch]">
               {artikelList.map((a, i) => (
                 <ArtikelCard
                   key={getArticleId(a) ?? i}
