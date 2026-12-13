@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { addSiswa, getKelas, getSiswaById, updateSiswa } from "../lib/api"
+import { addSiswa, getKelas, getKelasSaya, getSiswaById, updateSiswa } from "../lib/api"
+import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { fieldErrors, toDateInput } from "../lib/format"
 import { Button, Card, FileDrop, Input, PageHeader, Select, Skeleton, Textarea, useToast } from "../components/ui"
@@ -14,7 +15,9 @@ export default function FormSiswa() {
   const edit = !!id
   const router = useRouter()
   const toast = useToast()
-  const kelas = useQuery("/kelas", getKelas)
+  const { role } = useAuth()
+  // Admin: semua kelas. Guru: hanya kelas yang ia ajar (wali kelas atau punya jadwal di kelas itu).
+  const kelas = useQuery(role === "guru" ? "/kelas-saya" : "/kelas", role === "guru" ? getKelasSaya : getKelas, { enabled: !!role })
   const [form, setForm] = useState(EMPTY)
   const [foto, setFoto] = useState(null)
   const [fotoUrl, setFotoUrl] = useState(null)
@@ -64,7 +67,8 @@ export default function FormSiswa() {
               <Input label="NISN" required inputMode="numeric" value={form.nisn} onChange={set("nisn")} error={errors.nisn} />
               <Input label="Nama lengkap" required value={form.nama} onChange={set("nama")} error={errors.nama} />
               <Input label="Tanggal lahir" required type="date" value={form.tanggal_lahir} onChange={set("tanggal_lahir")} error={errors.tanggal_lahir} />
-              <Select label="Kelas" required value={form.id_kelas} onChange={set("id_kelas")} error={errors.id_kelas}>
+              <Select label="Kelas" required value={form.id_kelas} onChange={set("id_kelas")} error={errors.id_kelas}
+                hint={role === "guru" && kelas.data && kelas.data.length === 0 ? "Anda belum menjadi wali kelas dan belum punya jadwal mengajar di kelas mana pun. Hubungi admin." : undefined}>
                 <option value="">Pilih kelas</option>
                 {(kelas.data || []).map((k) => <option key={k.id_kelas} value={k.id_kelas}>{k.nama_kelas}</option>)}
               </Select>

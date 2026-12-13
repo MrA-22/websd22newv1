@@ -18,6 +18,8 @@ export function generateSlots(istirahatPerHari = 2) {
     const br = breaks.find((t) => t >= current && t < end)
 
     if (br !== undefined) {
+      // Pelajaran dipersingkat sampai jam istirahat (tidak ada jam kosong yang "hilang")
+      if (br - current >= 20) slots.push({ type: "mapel", jamMulai: fmt(current), jamSelesai: fmt(br) })
       slots.push({ type: "istirahat", jamMulai: fmt(br), jamSelesai: fmt(br + JAM_ISTIRAHAT) })
       current = br + JAM_ISTIRAHAT
     } else {

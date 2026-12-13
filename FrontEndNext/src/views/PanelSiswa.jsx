@@ -84,21 +84,21 @@ export default function PanelSiswa() {
     { key: "lahir", header: "Tanggal lahir", render: (s) => tanggal(s.tgll_siswa) },
     { key: "hp", header: "No. HP orang tua", render: (s) => s.nohp_ortu || "-" },
     { key: "nilai", header: "Nilai", render: (s) => <Badge color={s.sudah_nilai ? "green" : "slate"}>{s.sudah_nilai ? "Sudah" : "Belum"}</Badge> },
-    ...(isAdmin ? [{ key: "actions", header: "Aksi", align: "right", render: (s) => (
+    { key: "actions", header: "Aksi", align: "right", render: (s) => (
       <div className="flex w-full justify-end gap-2">
         <Button to={`/ubahsiswa/${s.id_siswa}`} size="sm" variant="soft" icon={HiOutlinePencil} className="flex-1 md:flex-none">Edit</Button>
-        <Button size="sm" variant="danger" icon={HiOutlineTrash} className="flex-1 md:flex-none" onClick={() => setTarget(s)}>Hapus</Button>
+        {isAdmin && <Button size="sm" variant="danger" icon={HiOutlineTrash} className="flex-1 md:flex-none" onClick={() => setTarget(s)}>Hapus</Button>}
       </div>
-    ) }] : []),
+    ) },
   ]
 
   return (
     <>
-      <PageHeader title="Data Siswa" subtitle={isAdmin ? "Kelola data siswa dan kelas" : "Siswa di kelas yang Anda wali"}
-        actions={isAdmin ? <>
-          <Button variant="secondary" size="sm" icon={HiOutlinePlus} onClick={() => setKelasOpen(true)}>Kelas</Button>
+      <PageHeader title="Data Siswa" subtitle={isAdmin ? "Kelola data siswa dan kelas" : "Siswa di kelas yang Anda ajar — data yang Anda tambahkan juga tampil di admin"}
+        actions={<>
+          {isAdmin && <Button variant="secondary" size="sm" icon={HiOutlinePlus} onClick={() => setKelasOpen(true)}>Kelas</Button>}
           <Button to="/addsiswa" size="sm" icon={HiOutlinePlus}>Tambah Siswa</Button>
-        </> : null} />
+        </>} />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
         <SearchBox value={q} onChange={(v) => { setQ(v); pg.setPage(1) }} placeholder="Cari nama atau NISN..." />
@@ -113,8 +113,8 @@ export default function PanelSiswa() {
           <ResponsiveTable columns={columns} rows={pg.slice} rowKey={(s) => s.id_siswa} loading={siswa.loading && !siswa.data}
             empty={<EmptyState icon={HiOutlineUserGroup}
               title={q || kelasId ? "Siswa tidak ditemukan" : isAdmin ? "Belum ada siswa" : "Belum ada siswa di kelas Anda"}
-              text={!isAdmin && !q && !kelasId ? "Siswa tampil setelah Anda ditetapkan sebagai wali kelas." : undefined}
-              action={isAdmin && !q && !kelasId && <Link href="/addsiswa" className="btn btn-primary btn-sm">Tambah siswa</Link>} />} />
+              text={!isAdmin && !q && !kelasId ? "Siswa tampil bila Anda wali kelas atau punya jadwal mengajar di kelas tersebut." : undefined}
+              action={!q && !kelasId && <Link href="/addsiswa" className="btn btn-primary btn-sm">Tambah siswa</Link>} />} />
           <Pagination {...pg} onPage={pg.setPage} />
         </>
       )}

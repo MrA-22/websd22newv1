@@ -103,6 +103,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/ortu/minta-sandi", sandi.wrap(a.sandiMinta))
 	mux.HandleFunc("POST /api/ortu/status-sandi", sandi.wrap(a.sandiStatus))
 	mux.HandleFunc("POST /api/ortu/ganti-sandi", sandi.wrap(a.sandiGanti))
+	mux.HandleFunc("POST /api/guru-sandi/minta", sandi.wrap(a.sandiGuruMinta))
+	mux.HandleFunc("POST /api/guru-sandi/status", sandi.wrap(a.sandiGuruStatus))
+	mux.HandleFunc("POST /api/guru-sandi/ganti", sandi.wrap(a.sandiGuruGanti))
 	mux.HandleFunc("GET /api/me", a.auth("admin", "guru", "siswa")(a.me))
 
 	mux.HandleFunc("GET /api/beranda", pub(a.beranda))
@@ -131,6 +134,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/siswa", adminGuru(a.siswaList))
 	mux.HandleFunc("GET /api/siswa/{id}", adminGuru(a.siswaShow))
 	mux.HandleFunc("GET /api/kelas", adminGuru(a.kelasList))
+	mux.HandleFunc("GET /api/kelas-saya", adminGuru(a.kelasSaya))
 	mux.HandleFunc("GET /api/mapel", adminGuru(a.mapelList))
 	mux.HandleFunc("GET /api/nilai", adminGuru(a.nilaiList))
 	mux.HandleFunc("POST /api/nilai", adminGuru(a.nilaiStore))
@@ -146,8 +150,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/guru/{id}", admin(a.guruUpdate))
 	mux.HandleFunc("DELETE /api/guru/{id}", admin(a.guruDelete))
 
-	mux.HandleFunc("POST /api/siswa", admin(a.siswaStore))
-	mux.HandleFunc("POST /api/siswa/{id}", admin(a.siswaUpdate))
+	mux.HandleFunc("POST /api/siswa", adminGuru(a.siswaStore))
+	mux.HandleFunc("POST /api/siswa/{id}", adminGuru(a.siswaUpdate))
 	mux.HandleFunc("DELETE /api/siswa/{id}", admin(a.siswaDelete))
 
 	mux.HandleFunc("POST /api/kelas", admin(a.kelasStore))
@@ -184,6 +188,10 @@ func (a *App) ensureSchema(ctx context.Context) {
 			disetujui TIMESTAMPTZ
 		)`,
 		`ALTER TABLE permintaan_sandi ADD COLUMN IF NOT EXISTS selesai TIMESTAMPTZ`,
+		// Permintaan ganti sandi kini bisa dari guru (id_guru) maupun orang tua (id_siswa)
+		`ALTER TABLE permintaan_sandi ALTER COLUMN id_siswa DROP NOT NULL`,
+		`ALTER TABLE permintaan_sandi ADD COLUMN IF NOT EXISTS id_guru BIGINT`,
+		`CREATE INDEX IF NOT EXISTS idx_permintaan_sandi_guru ON permintaan_sandi (id_guru, status)`,
 		`CREATE INDEX IF NOT EXISTS idx_permintaan_sandi_siswa ON permintaan_sandi (id_siswa, status)`,
 	}
 	for _, s := range stmts {

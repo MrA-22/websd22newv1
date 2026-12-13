@@ -8,7 +8,7 @@ import { Avatar, Badge, Button, Card, EmptyState, ErrorState, PageHeader, Skelet
 
 const STATUS = {
   menunggu: ["amber", "Menunggu izin"],
-  disetujui: ["blue", "Diizinkan, menunggu orang tua"],
+  disetujui: ["blue", "Diizinkan, menunggu pengguna mengganti sandi"],
   selesai: ["green", "Sandi sudah diubah"],
   ditolak: ["red", "Ditolak"],
   kedaluwarsa: ["slate", "Kedaluwarsa"],
@@ -57,12 +57,12 @@ export default function Notifikasi() {
 
   return (
     <>
-      <PageHeader title="Notifikasi" subtitle="Permintaan ganti sandi dari orang tua murid" />
+      <PageHeader title="Notifikasi" subtitle="Permintaan ganti sandi dari guru dan orang tua murid" />
 
       {!data ? (
         <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
       ) : !data.length ? (
-        <Card><EmptyState icon={HiOutlineBell} title="Belum ada permintaan" text="Permintaan ganti sandi dari orang tua akan muncul di sini." /></Card>
+        <Card><EmptyState icon={HiOutlineBell} title="Belum ada permintaan" text="Permintaan ganti sandi dari guru atau orang tua akan muncul di sini." /></Card>
       ) : (
         <ul className="space-y-3">
           {data.map((n) => {
@@ -73,8 +73,8 @@ export default function Notifikasi() {
                   <div className="flex min-w-0 items-center gap-3">
                     <Avatar name={n.nama} />
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-900">Orang tua {n.nama}</p>
-                      <p className="text-xs text-slate-500">NISN {n.nisn} · Kelas {n.kelas || "-"} · {tanggal(n.dibuat, WAKTU)}</p>
+                      <p className="truncate font-semibold text-slate-900">{n.tipe === "guru" ? "Guru" : "Orang tua"} {n.nama}</p>
+                      <p className="text-xs text-slate-500">{n.tipe === "guru" ? `NUPTK ${n.pengenal || n.nisn}` : `NISN ${n.nisn} · Kelas ${n.kelas || "-"}`} · {tanggal(n.dibuat, WAKTU)}</p>
                       <Badge color={color} className="mt-1.5">{label}</Badge>
                     </div>
                   </div>

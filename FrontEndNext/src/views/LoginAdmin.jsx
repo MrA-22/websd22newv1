@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
 import { HiOutlineEye, HiOutlineEyeOff, HiOutlineLockClosed } from "react-icons/hi"
@@ -65,6 +66,10 @@ export default function LoginAdmin() {
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
 
         <Button type="submit" loading={loading} size="lg" className="mt-6 w-full">Masuk</Button>
+        <p className="mt-4 text-center text-sm text-slate-500">
+          Guru lupa atau ingin mengganti sandi?{" "}
+          <Link href="/gantisandiguru" className="font-semibold text-blue-600 hover:underline">Ganti sandi</Link>
+        </p>
       </motion.form>
     </div>
   )

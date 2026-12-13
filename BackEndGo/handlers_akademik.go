@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -719,9 +720,24 @@ func (a *App) jadwalStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Cek + simpan dalam SATU transaksi dengan kunci penasihat (advisory lock), supaya dua admin yang
+	// menyimpan bersamaan tidak bisa sama-sama lolos dan membuat jadwal bentrok.
+	tx, err := a.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(r.Context(), `SELECT pg_advisory_xact_lock(7022)`); err != nil {
+		serverError(w, err)
+		return
+	}
+
 	var kOK, mOK, gOK bool
-	if err := a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM kelas WHERE id_kelas=$1), EXISTS(SELECT 1 FROM mapel WHERE id_mapel=$2),
-		EXISTS(SELECT 1 FROM guru WHERE id_guru=$3)`, in.KelasID, in.MapelID, in.GuruID).Scan(&kOK, &mOK, &gOK); err != nil {
+	var namaGuru, namaMapel string
+	if err = tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM kelas WHERE id_kelas=$1), EXISTS(SELECT 1 FROM mapel WHERE id_mapel=$2),
+		EXISTS(SELECT 1 FROM guru WHERE id_guru=$3), COALESCE((SELECT nama_guru FROM guru WHERE id_guru=$3),''),
+		COALESCE((SELECT mapel FROM mapel WHERE id_mapel=$2),'')`, in.KelasID, in.MapelID, in.GuruID).Scan(&kOK, &mOK, &gOK, &namaGuru, &namaMapel); err != nil {
 		serverError(w, err)
 		return
 	}
@@ -730,31 +746,59 @@ func (a *App) jadwalStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var bentrokKelas, bentrokGuru bool
-	if err := a.db.QueryRowContext(r.Context(), `SELECT
-		EXISTS(SELECT 1 FROM jadwal WHERE kelas_id=$1 AND hari=$2 AND jam_mulai < $4::time AND jam_selesai > $3::time),
-		EXISTS(SELECT 1 FROM jadwal WHERE guru_id=$5 AND hari=$2 AND jam_mulai < $4::time AND jam_selesai > $3::time)`,
-		in.KelasID, in.Hari, mulai, selesai, in.GuruID).Scan(&bentrokKelas, &bentrokGuru); err != nil {
+	// 1) Kelas yang sama tidak boleh punya dua pelajaran yang jamnya beririsan
+	var cMapel, cGuru, cMulai, cSelesai string
+	err = tx.QueryRowContext(r.Context(), `SELECT COALESCE(m.mapel,''), COALESCE(g.nama_guru,''), j.jam_mulai::text, j.jam_selesai::text
+		FROM jadwal j LEFT JOIN mapel m ON m.id_mapel = j.mapel_id LEFT JOIN guru g ON g.id_guru = j.guru_id
+		WHERE j.kelas_id = $1 AND j.hari = $2 AND j.jam_mulai < $4::time AND j.jam_selesai > $3::time LIMIT 1`,
+		in.KelasID, in.Hari, mulai, selesai).Scan(&cMapel, &cGuru, &cMulai, &cSelesai)
+	if err == nil {
+		fail(w, http.StatusUnprocessableEntity, fmt.Sprintf("Jam ini sudah terisi di kelas tersebut: %s (%s) pada %s %s–%s.",
+			cMapel, cGuru, in.Hari, hhmm(cMulai), hhmm(cSelesai)))
+		return
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
 		serverError(w, err)
 		return
 	}
-	if bentrokKelas {
-		fail(w, http.StatusUnprocessableEntity, "Jadwal bentrok dengan pelajaran lain di kelas ini.")
+
+	// 2) Satu guru tidak bisa mengajar di dua kelas pada jam yang beririsan
+	var gKelas, gMapel, gMulai, gSelesai string
+	err = tx.QueryRowContext(r.Context(), `SELECT COALESCE(k.nama_kelas,''), COALESCE(m.mapel,''), j.jam_mulai::text, j.jam_selesai::text
+		FROM jadwal j LEFT JOIN kelas k ON k.id_kelas = j.kelas_id LEFT JOIN mapel m ON m.id_mapel = j.mapel_id
+		WHERE j.guru_id = $1 AND j.hari = $2 AND j.jam_mulai < $4::time AND j.jam_selesai > $3::time LIMIT 1`,
+		in.GuruID, in.Hari, mulai, selesai).Scan(&gKelas, &gMapel, &gMulai, &gSelesai)
+	if err == nil {
+		fail(w, http.StatusUnprocessableEntity, fmt.Sprintf("%s sudah mengajar %s di kelas %s pada %s %s–%s.",
+			namaGuru, gMapel, gKelas, in.Hari, hhmm(gMulai), hhmm(gSelesai)))
 		return
 	}
-	if bentrokGuru {
-		fail(w, http.StatusUnprocessableEntity, "Guru tersebut sudah mengajar di kelas lain pada jam yang sama.")
+	if !errors.Is(err, sql.ErrNoRows) {
+		serverError(w, err)
 		return
 	}
+	_ = namaMapel
 
 	var id int64
-	if err := a.db.QueryRowContext(r.Context(), `INSERT INTO jadwal (kelas_id, hari, mapel_id, guru_id, jam_mulai, jam_selesai, created_at, updated_at)
+	if err = tx.QueryRowContext(r.Context(), `INSERT INTO jadwal (kelas_id, hari, mapel_id, guru_id, jam_mulai, jam_selesai, created_at, updated_at)
 		VALUES ($1,$2,$3,$4,$5::time,$6::time,NOW(),NOW()) RETURNING id`, in.KelasID, in.Hari, in.MapelID, in.GuruID, mulai, selesai).Scan(&id); err != nil {
+		serverError(w, err)
+		return
+	}
+	if err = tx.Commit(); err != nil {
 		serverError(w, err)
 		return
 	}
 	a.cache.Flush("jadwal")
 	created(w, "Jadwal berhasil ditambahkan", M{"data": M{"id": id}})
+}
+
+// hhmm: "07:30:00" → "07:30"
+func hhmm(t string) string {
+	if len(t) >= 5 {
+		return t[:5]
+	}
+	return t
 }
 
 func (a *App) jadwalDelete(w http.ResponseWriter, r *http.Request) {

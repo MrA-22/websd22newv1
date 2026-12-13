@@ -4,15 +4,27 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { HiOutlineCheckCircle, HiOutlineClock, HiOutlineEye, HiOutlineEyeOff, HiOutlineKey } from "react-icons/hi"
-import { gantiSandiOrtu, mintaGantiSandi, statusGantiSandi } from "../lib/api"
+import { gantiSandiGuru, gantiSandiOrtu, mintaGantiSandi, mintaGantiSandiGuru, statusGantiSandi, statusGantiSandiGuru } from "../lib/api"
 import { fieldErrors } from "../lib/format"
 import { Button, Input, Spinner } from "../components/ui"
 
-const STORE_KEY = "sd22_pwreq"
+// Konfigurasi dua jenis pengguna: orang tua (NISN) dan guru (NUPTK) — alur persetujuan admin sama persis.
+const CFG = {
+  orangtua: {
+    storeKey: "sd22_pwreq", idName: "NISN", idLabel: "NISN Anak", idPlaceholder: "Masukkan NISN", loginPath: "/loginorangtua",
+    minta: mintaGantiSandi, status: statusGantiSandi,
+    ganti: (r, password) => gantiSandiOrtu({ nisn: r.nisn, token: r.token, password }),
+  },
+  guru: {
+    storeKey: "sd22_pwreq_guru", idName: "NUPTK", idLabel: "NUPTK", idPlaceholder: "Masukkan NUPTK", loginPath: "/loginadmin",
+    minta: mintaGantiSandiGuru, status: statusGantiSandiGuru,
+    ganti: (r, password) => gantiSandiGuru({ nuptk: r.nisn, token: r.token, password }),
+  },
+}
 
-function readStore() {
+function readStore(key) {
   try {
-    const raw = localStorage.getItem(STORE_KEY)
+    const raw = localStorage.getItem(key)
     const v = raw ? JSON.parse(raw) : null
     return v?.nisn && v?.token ? v : null
   } catch {
@@ -20,14 +32,15 @@ function readStore() {
   }
 }
 
-function writeStore(v) {
+function writeStore(key, v) {
   try {
-    if (v) localStorage.setItem(STORE_KEY, JSON.stringify(v))
-    else localStorage.removeItem(STORE_KEY)
+    if (v) localStorage.setItem(key, JSON.stringify(v))
+    else localStorage.removeItem(key)
   } catch {}
 }
 
-export default function GantiSandi() {
+export default function GantiSandi({ tipe = "orangtua" }) {
+  const cfg = CFG[tipe] || CFG.orangtua
   const [ready, setReady] = useState(false)
   const [req, setReq] = useState(null)
   const [state, setState] = useState(null)
@@ -40,14 +53,14 @@ export default function GantiSandi() {
   const [done, setDone] = useState(false)
 
   useEffect(() => {
-    setReq(readStore())
+    setReq(readStore(cfg.storeKey))
     setReady(true)
   }, [])
 
   const poll = useCallback(async () => {
     if (!req) return
     try {
-      const r = await statusGantiSandi(req.nisn, req.token)
+      const r = await cfg.status(req.nisn, req.token)
       setState(r.state)
     } catch {}
   }, [req])
@@ -61,13 +74,13 @@ export default function GantiSandi() {
 
   const kirimPermintaan = async (e) => {
     e.preventDefault()
-    if (!nisn.trim()) return setError("NISN wajib diisi")
+    if (!nisn.trim()) return setError(`${cfg.idName} wajib diisi`)
     setLoading(true)
     setError("")
     try {
-      const r = await mintaGantiSandi(nisn.trim())
+      const r = await cfg.minta(nisn.trim())
       const next = { nisn: nisn.trim(), token: r.token }
-      writeStore(next)
+      writeStore(cfg.storeKey, next)
       setReq(next)
       setState("menunggu")
     } catch (err) {
@@ -84,8 +97,8 @@ export default function GantiSandi() {
     setLoading(true)
     setError("")
     try {
-      await gantiSandiOrtu({ nisn: req.nisn, token: req.token, password })
-      writeStore(null)
+      await cfg.ganti(req, password)
+      writeStore(cfg.storeKey, null)
       setDone(true)
     } catch (err) {
       setError(fieldErrors(err).password || err.message || "Gagal mengubah sandi")
@@ -95,7 +108,7 @@ export default function GantiSandi() {
   }
 
   const ulang = () => {
-    writeStore(null)
+    writeStore(cfg.storeKey, null)
     setReq(null)
     setState(null)
     setPassword("")
@@ -120,16 +133,16 @@ export default function GantiSandi() {
 
   if (done) {
     return shell(<HiOutlineCheckCircle className="h-7 w-7" />, "Sandi Berhasil Diubah", "Silakan masuk dengan sandi baru Anda",
-      <Button to="/loginorangtua" size="lg" className="w-full">Ke halaman login</Button>)
+      <Button to={cfg.loginPath} size="lg" className="w-full">Ke halaman login</Button>)
   }
 
   if (!req) {
     return shell(<HiOutlineKey className="h-7 w-7" />, "Ganti Sandi", "Permintaan akan dikirim ke admin sekolah untuk diizinkan",
       <form onSubmit={kirimPermintaan}>
-        <Input label="NISN Anak" inputMode="numeric" value={nisn} autoFocus placeholder="Masukkan NISN" onChange={(e) => setNisn(e.target.value)} />
+        <Input label={cfg.idLabel} inputMode="numeric" value={nisn} autoFocus placeholder={cfg.idPlaceholder} onChange={(e) => setNisn(e.target.value)} />
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
         <Button type="submit" loading={loading} size="lg" className="mt-6 w-full">Kirim permintaan ke admin</Button>
-        <p className="mt-4 text-center text-sm"><Link href="/loginorangtua" className="font-semibold text-blue-600 hover:underline">Kembali ke login</Link></p>
+        <p className="mt-4 text-center text-sm"><Link href={cfg.loginPath} className="font-semibold text-blue-600 hover:underline">Kembali ke login</Link></p>
       </form>)
   }
 
@@ -160,11 +173,11 @@ export default function GantiSandi() {
     return shell(<HiOutlineClock className="h-7 w-7" />, "Ganti Sandi", pesan,
       <div className="space-y-3">
         <Button size="lg" className="w-full" onClick={ulang}>Kirim permintaan baru</Button>
-        <Button to="/loginorangtua" variant="secondary" size="lg" className="w-full">Kembali ke login</Button>
+        <Button to={cfg.loginPath} variant="secondary" size="lg" className="w-full">Kembali ke login</Button>
       </div>)
   }
 
-  return shell(<HiOutlineClock className="h-7 w-7" />, "Menunggu Izin Admin", `Permintaan untuk NISN ${req.nisn} sudah terkirim`,
+  return shell(<HiOutlineClock className="h-7 w-7" />, "Menunggu Izin Admin", `Permintaan untuk ${cfg.idName} ${req.nisn} sudah terkirim`,
     <div className="space-y-4 text-center">
       <p className="flex items-center justify-center gap-2 text-sm text-slate-600"><Spinner className="h-4 w-4" /> Halaman ini otomatis berubah setelah admin memberi izin.</p>
       <Button variant="secondary" size="lg" className="w-full" onClick={ulang}>Batalkan permintaan</Button>

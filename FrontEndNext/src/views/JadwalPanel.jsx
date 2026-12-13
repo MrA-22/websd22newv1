@@ -45,7 +45,28 @@ export default function JadwalPanel() {
     () => (jadwal.data || []).filter((j) => String(j.kelas_id) === selected),
     [jadwal.data, selected]
   )
-  const find = (hari, slot) => jadwalKelas.find((j) => j.hari === hari && hhmm(j.jam_mulai) === slot.jamMulai)
+  const toMin = (t) => { const [h, m] = String(t).split(":"); return Number(h) * 60 + Number(m) }
+  const overlap = (j, slot) => toMin(j.jam_mulai) < toMin(slot.jamSelesai) && toMin(j.jam_selesai) > toMin(slot.jamMulai)
+  const find = (hari, slot) => jadwalKelas.find((j) => j.hari === hari && overlap(j, slot))
+
+  // Guru yang sudah punya jadwal di kelas LAIN pada hari & jam yang sama → tidak boleh dipilih lagi
+  const namaKelas = (id) => kelasList.find((k) => String(k.id_kelas) === String(id))?.nama_kelas || "-"
+  const guruSibuk = (guruId, hari, slot) =>
+    (jadwal.data || []).find((j) => String(j.guru_id) === String(guruId) && j.hari === hari && overlap(j, slot))
+
+  const norm = (v) => String(v || "").trim().toLowerCase()
+  const mapelDipilih = (mapel.data || []).find((m) => String(m.id_mapel) === String(form?.mapel_id))
+  const guruCocok = mapelDipilih ? (guru.data || []).filter((g) => norm(g.mengajar) === norm(mapelDipilih.mapel)) : []
+  const daftarGuru = mapelDipilih ? (guruCocok.length ? guruCocok : guru.data || []) : []
+  const guruTersedia = form ? daftarGuru.filter((g) => !guruSibuk(g.id_guru, form.hari, form.slot)) : []
+
+  const pilihMapel = (mapelId) => {
+    const m = (mapel.data || []).find((x) => String(x.id_mapel) === String(mapelId))
+    const cocok = m ? (guru.data || []).filter((g) => norm(g.mengajar) === norm(m.mapel)) : []
+    const bebas = cocok.filter((g) => !guruSibuk(g.id_guru, form.hari, form.slot))
+    // Bila hanya satu guru yang cocok & tersedia, langsung dipilihkan
+    setForm({ ...form, mapel_id: mapelId, guru_id: bebas.length === 1 ? String(bebas[0].id_guru) : "" })
+  }
 
   const changeIstirahat = (n) => {
     setIstirahat(n)
@@ -225,13 +246,25 @@ export default function JadwalPanel() {
             <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
               Kelas <b>{kelasList.find((k) => String(k.id_kelas) === selected)?.nama_kelas}</b> · {form.hari} · {form.slot.jamMulai}–{form.slot.jamSelesai}
             </p>
-            <Select label="Mata pelajaran" value={form.mapel_id} onChange={(e) => setForm({ ...form, mapel_id: e.target.value })}>
+            <Select label="Mata pelajaran" value={form.mapel_id} onChange={(e) => pilihMapel(e.target.value)}>
               <option value="">Pilih mata pelajaran</option>
               {(mapel.data || []).map((m) => <option key={m.id_mapel} value={m.id_mapel}>{m.mapel}</option>)}
             </Select>
-            <Select label="Guru" value={form.guru_id} onChange={(e) => setForm({ ...form, guru_id: e.target.value })}>
-              <option value="">Pilih guru</option>
-              {(guru.data || []).map((g) => <option key={g.id_guru} value={g.id_guru}>{g.nama_guru}</option>)}
+            <Select label="Guru pengajar" value={form.guru_id} disabled={!mapelDipilih}
+              onChange={(e) => setForm({ ...form, guru_id: e.target.value })}
+              hint={!mapelDipilih ? "Pilih mata pelajaran dulu — daftar guru menyesuaikan." :
+                guruCocok.length === 0 ? "Belum ada guru dengan mata pelajaran ini, menampilkan semua guru." :
+                guruTersedia.length === 0 ? "Semua guru mapel ini sudah mengajar di kelas lain pada jam tersebut." :
+                `${guruCocok.length} guru mengajar ${mapelDipilih.mapel}${guruCocok.length > 1 ? " — pilih salah satu" : ""}.`}>
+              <option value="">{mapelDipilih ? "Pilih guru" : "— pilih mata pelajaran dulu —"}</option>
+              {daftarGuru.map((g) => {
+                const sibuk = guruSibuk(g.id_guru, form.hari, form.slot)
+                return (
+                  <option key={g.id_guru} value={g.id_guru} disabled={!!sibuk}>
+                    {g.nama_guru}{sibuk ? ` — sudah mengajar di kelas ${namaKelas(sibuk.kelas_id)} (${hhmm(sibuk.jam_mulai)}–${hhmm(sibuk.jam_selesai)})` : ""}
+                  </option>
+                )
+              })}
             </Select>
             {formError && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{formError}</p>}
           </div>

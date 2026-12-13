@@ -92,6 +92,85 @@ func inClause(col string, start int, ids []int64) (string, []any) {
 	return col + " IN (" + strings.Join(ph, ",") + ")", args
 }
 
+// kelasDiajarIDs: kelas yang diampu guru — sebagai wali kelas ATAU yang ada di jadwal mengajarnya.
+// Dipakai untuk menentukan siswa yang boleh dilihat/ditambah/diubah guru. (Nilai tetap khusus wali kelas.)
+func (a *App) kelasDiajarIDs(r *http.Request, c *Claims) ([]int64, error) {
+	if c == nil || c.Role != "guru" {
+		return nil, nil
+	}
+	rows, err := a.db.QueryContext(r.Context(), `SELECT id_kelas FROM kelas WHERE wali_kelas = $1
+		UNION SELECT kelas_id FROM jadwal WHERE guru_id = $2`, c.Name, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// guruBolehKelas menambahkan error validasi bila guru memakai kelas di luar kelas yang ia ajar.
+func (a *App) guruBolehKelas(r *http.Request, v *validator, kelasID int64) error {
+	c := claimsOf(r)
+	if c == nil || c.Role != "guru" || kelasID <= 0 || v.bad() {
+		return nil
+	}
+	ids, err := a.kelasDiajarIDs(r, c)
+	if err != nil {
+		return err
+	}
+	if !containsID(ids, kelasID) {
+		v.add("id_kelas", "Anda hanya dapat mengelola siswa di kelas yang Anda ajar.")
+	}
+	return nil
+}
+
+// GET /api/kelas-saya — daftar kelas untuk form siswa (admin: semua kelas; guru: kelas yang ia ajar).
+func (a *App) kelasSaya(w http.ResponseWriter, r *http.Request) {
+	c := claimsOf(r)
+	q := `SELECT id_kelas, nama_kelas, COALESCE(wali_kelas,'') FROM kelas`
+	var args []any
+	if c.Role == "guru" {
+		ids, err := a.kelasDiajarIDs(r, c)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		cond, a2 := inClause("id_kelas", 1, ids)
+		q += " WHERE " + cond
+		args = a2
+	}
+	q += " ORDER BY nama_kelas"
+
+	rows, err := a.db.QueryContext(r.Context(), q, args...)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer rows.Close()
+	out := []M{}
+	for rows.Next() {
+		var id int64
+		var n, wali string
+		if err := rows.Scan(&id, &n, &wali); err != nil {
+			serverError(w, err)
+			return
+		}
+		out = append(out, M{"id_kelas": id, "nama_kelas": n, "wali_kelas": nullIfEmpty(wali)})
+	}
+	if err := rows.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func containsID(ids []int64, id int64) bool {
 	for _, x := range ids {
 		if x == id {
@@ -107,7 +186,7 @@ func (a *App) siswaList(w http.ResponseWriter, r *http.Request) {
 	var args []any
 
 	if c.Role == "guru" {
-		ids, err := a.waliKelasIDs(r, c)
+		ids, err := a.kelasDiajarIDs(r, c)
 		if err != nil {
 			serverError(w, err)
 			return
@@ -157,7 +236,7 @@ func (a *App) siswaShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c := claimsOf(r); c.Role == "guru" {
-		ids, err := a.waliKelasIDs(r, c)
+		ids, err := a.kelasDiajarIDs(r, c)
 		if err != nil {
 			serverError(w, err)
 			return
@@ -229,6 +308,10 @@ func (a *App) siswaStore(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	if err := a.guruBolehKelas(r, v, f.IDKelas); err != nil {
+		serverError(w, err)
+		return
+	}
 	if v.bad() {
 		v.respond(w)
 		return
@@ -289,6 +372,22 @@ func (a *App) siswaUpdate(w http.ResponseWriter, r *http.Request) {
 	if err := a.siswaChecks(r, v, f, id); err != nil {
 		serverError(w, err)
 		return
+	}
+	// Guru hanya boleh mengubah siswa di kelas yang ia ajar, dan hanya memindahkan ke kelas yang ia ajar
+	if c := claimsOf(r); c != nil && c.Role == "guru" {
+		ids, err := a.kelasDiajarIDs(r, c)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		if old.IDKelas == nil || !containsID(ids, *old.IDKelas) {
+			fail(w, http.StatusForbidden, "Anda hanya dapat mengubah siswa di kelas yang Anda ajar.")
+			return
+		}
+		if err := a.guruBolehKelas(r, v, f.IDKelas); err != nil {
+			serverError(w, err)
+			return
+		}
 	}
 	if v.bad() {
 		v.respond(w)

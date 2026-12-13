@@ -193,8 +193,13 @@ func (a *App) notifJumlah(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) notifList(w http.ResponseWriter, r *http.Request) {
 	a.hapusSelesai(r)
-	rows, err := a.db.QueryContext(r.Context(), `SELECT p.id, p.id_siswa, s.nama_siswa, COALESCE(s.nisn::text,''), COALESCE(k.nama_kelas,''), p.status, p.dibuat, p.disetujui
-		FROM permintaan_sandi p JOIN siswa s ON s.id_siswa = p.id_siswa LEFT JOIN kelas k ON k.id_kelas = s.id_kelas
+	rows, err := a.db.QueryContext(r.Context(), `SELECT p.id, COALESCE(p.id_siswa, 0), COALESCE(p.id_guru, 0),
+		COALESCE(g.nama_guru, s.nama_siswa, ''), COALESCE(g.nuptk::text, s.nisn::text, ''), COALESCE(k.nama_kelas, ''),
+		p.status, p.dibuat, p.disetujui, (p.id_guru IS NOT NULL)
+		FROM permintaan_sandi p
+		LEFT JOIN siswa s ON s.id_siswa = p.id_siswa
+		LEFT JOIN guru g ON g.id_guru = p.id_guru
+		LEFT JOIN kelas k ON k.id_kelas = s.id_kelas
 		ORDER BY (p.status = 'menunggu') DESC, p.dibuat DESC LIMIT 100`)
 	if err != nil {
 		serverError(w, err)
@@ -204,13 +209,21 @@ func (a *App) notifList(w http.ResponseWriter, r *http.Request) {
 	out := []M{}
 	for rows.Next() {
 		var p permintaan
-		var nama, nisn, kelas string
+		var guruID int64
+		var nama, pengenal, kelas string
 		var dibuat time.Time
-		if err := rows.Scan(&p.ID, &p.SiswaID, &nama, &nisn, &kelas, &p.Status, &dibuat, &p.Disetujui); err != nil {
+		var isGuru bool
+		if err := rows.Scan(&p.ID, &p.SiswaID, &guruID, &nama, &pengenal, &kelas, &p.Status, &dibuat, &p.Disetujui, &isGuru); err != nil {
 			serverError(w, err)
 			return
 		}
-		out = append(out, M{"id": p.ID, "id_siswa": p.SiswaID, "nama": nama, "nisn": nisn, "kelas": kelas, "status": p.state(), "dibuat": dibuat.Format(time.RFC3339)})
+		tipe := "orangtua"
+		if isGuru {
+			tipe = "guru"
+		}
+		// "nisn" dipertahankan agar tampilan lama tetap jalan; untuk guru isinya NUPTK
+		out = append(out, M{"id": p.ID, "tipe": tipe, "id_siswa": p.SiswaID, "id_guru": guruID, "nama": nama, "nisn": pengenal,
+			"pengenal": pengenal, "kelas": kelas, "status": p.state(), "dibuat": dibuat.Format(time.RFC3339)})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
