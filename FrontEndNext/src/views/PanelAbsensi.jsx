@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react"
 import clsx from "clsx"
-import { HiOutlineCheck, HiOutlineClipboardCheck } from "react-icons/hi"
+import { HiOutlineCheck, HiOutlineChatAlt2, HiOutlineClipboardCheck, HiOutlineDocumentDownload } from "react-icons/hi"
 import { getAbsensi, getKelas, getRekapAbsensi, saveAbsensi } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
+import { waLink } from "../lib/format"
 import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, ResponsiveTable, Select, Skeleton, useToast } from "../components/ui"
 
 const STATUS = [
@@ -30,6 +31,22 @@ function namaBulan(ym) {
   const [y, m] = String(ym).split("-").map(Number)
   if (!y || !m) return ym
   return new Date(y, m - 1, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" })
+}
+
+// Tautan WhatsApp (wa.me) dengan pesan siap kirim. Kosong bila nomor HP orang tua belum diisi.
+function waPesan(phone, text) {
+  const base = waLink(phone)
+  return base ? `${base}?text=${encodeURIComponent(text)}` : ""
+}
+
+function WaButton({ href, label = "WhatsApp ortu" }) {
+  if (!href) return <span className="text-xs text-slate-400">No. HP ortu belum diisi</span>
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer"
+      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
+      <HiOutlineChatAlt2 className="h-4 w-4" aria-hidden="true" /> {label}
+    </a>
+  )
 }
 
 /** Satu komponen untuk admin & guru. Guru hanya bisa kelas yang ia wali (dibatasi juga di server). */
@@ -143,6 +160,32 @@ export default function PanelAbsensi() {
     },
   ]
 
+  const adaAlfa = (rekap?.data || []).some((r) => r.alfa > 0)
+  const rekapCols = adaAlfa
+    ? [...rekapColumns, {
+        key: "actions", header: "",
+        render: (r) => (r.alfa > 0 ? (
+          <WaButton label="Hubungi ortu" href={waPesan(r.nohp_ortu,
+            `Yth. Orang tua/wali dari ${r.nama_siswa}, pada ${namaBulan(bulan)} ananda tercatat alfa (tidak hadir tanpa keterangan) sebanyak ${r.alfa} hari. Mohon perhatian dan konfirmasinya. Terima kasih.`)} />
+        ) : null),
+      }]
+    : rekapColumns
+
+  const [exporting, setExporting] = useState("")
+  const doExport = async (type) => {
+    setExporting(type)
+    try {
+      const mod = await import("../lib/exportAbsensi")
+      const args = { namaKelas: kelasAktif?.nama_kelas || "kelas", rekap }
+      if (type === "pdf") await mod.exportAbsensiPDF(args)
+      else mod.exportAbsensiCSV(args)
+    } catch (err) {
+      toast.error("Gagal membuat file: " + err.message)
+    } finally {
+      setExporting("")
+    }
+  }
+
   const kelasLoading = kelas.loading && !kelas.data
 
   return (
@@ -239,6 +282,10 @@ export default function PanelAbsensi() {
                           className="input min-w-0 flex-1 py-1.5 text-sm"
                         />
                       )}
+                      {r.status === "alfa" && (
+                        <WaButton href={waPesan(r.nohp_ortu,
+                          `Yth. Orang tua/wali dari ${r.nama_siswa}, kami informasikan bahwa ananda tercatat tidak hadir tanpa keterangan (alfa) pada ${new Date(tanggal + "T00:00:00").toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}. Mohon konfirmasinya. Terima kasih.`)} />
+                      )}
                     </div>
                   ))}
                 </Card>
@@ -253,14 +300,22 @@ export default function PanelAbsensi() {
             <Card><ErrorState error={rekapError} onRetry={() => setReload((n) => n + 1)} /></Card>
           ) : (
             <>
-              <div className="mb-3">
-                <h2 className="text-lg font-bold text-slate-900">Rekap {namaBulan(bulan)} · Kelas {kelasAktif?.nama_kelas}</h2>
-                <p className="text-xs text-slate-500">
-                  {rekap ? `${rekap.hari_tercatat} hari absensi tercatat bulan ini` : "Memuat..."}
-                </p>
+              <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">Rekap {namaBulan(bulan)} · Kelas {kelasAktif?.nama_kelas}</h2>
+                  <p className="text-xs text-slate-500">
+                    {rekap ? `${rekap.hari_tercatat} hari absensi tercatat bulan ini` : "Memuat..."}
+                  </p>
+                </div>
+                {rekap?.data?.length > 0 && (
+                  <div className="flex gap-2">
+                    <Button variant="secondary" size="sm" icon={HiOutlineDocumentDownload} loading={exporting === "pdf"} onClick={() => doExport("pdf")}>PDF</Button>
+                    <Button variant="secondary" size="sm" icon={HiOutlineDocumentDownload} loading={exporting === "csv"} onClick={() => doExport("csv")}>Excel (CSV)</Button>
+                  </div>
+                )}
               </div>
               <ResponsiveTable
-                columns={rekapColumns}
+                columns={rekapCols}
                 rows={rekap?.data || []}
                 rowKey={(r) => r.id_siswa}
                 loading={rekapLoading}

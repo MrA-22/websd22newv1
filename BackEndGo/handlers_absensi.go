@@ -83,7 +83,7 @@ func (a *App) absensiList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := a.db.QueryContext(r.Context(), `SELECT s.id_siswa, s.nama_siswa, COALESCE(s.nisn::text,''),
-		COALESCE(ab.status,''), COALESCE(ab.keterangan,'')
+		COALESCE(ab.status,''), COALESCE(ab.keterangan,''), COALESCE(s.nohp_ortu,'')
 		FROM siswa s
 		LEFT JOIN absensi_harian ab ON ab.id_siswa = s.id_siswa AND ab.tanggal = $2
 		WHERE s.id_kelas = $1
@@ -98,15 +98,15 @@ func (a *App) absensiList(w http.ResponseWriter, r *http.Request) {
 	sudah := false
 	for rows.Next() {
 		var id int64
-		var nama, nisn, status, ket string
-		if err := rows.Scan(&id, &nama, &nisn, &status, &ket); err != nil {
+		var nama, nisn, status, ket, hp string
+		if err := rows.Scan(&id, &nama, &nisn, &status, &ket, &hp); err != nil {
 			serverError(w, err)
 			return
 		}
 		if status != "" {
 			sudah = true
 		}
-		out = append(out, M{"id_siswa": id, "nama_siswa": nama, "nisn": nisn, "status": status, "keterangan": ket})
+		out = append(out, M{"id_siswa": id, "nama_siswa": nama, "nisn": nisn, "status": status, "keterangan": ket, "nohp_ortu": hp})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
@@ -225,7 +225,7 @@ func (a *App) absensiRekap(w http.ResponseWriter, r *http.Request) {
 	}
 	akhir := awal.AddDate(0, 1, 0)
 
-	rows, err := a.db.QueryContext(r.Context(), `SELECT s.id_siswa, s.nama_siswa,
+	rows, err := a.db.QueryContext(r.Context(), `SELECT s.id_siswa, s.nama_siswa, COALESCE(s.nohp_ortu,''),
 		COUNT(*) FILTER (WHERE ab.status = 'hadir'),
 		COUNT(*) FILTER (WHERE ab.status = 'izin'),
 		COUNT(*) FILTER (WHERE ab.status = 'sakit'),
@@ -233,7 +233,7 @@ func (a *App) absensiRekap(w http.ResponseWriter, r *http.Request) {
 		FROM siswa s
 		LEFT JOIN absensi_harian ab ON ab.id_siswa = s.id_siswa AND ab.tanggal >= $2 AND ab.tanggal < $3
 		WHERE s.id_kelas = $1
-		GROUP BY s.id_siswa, s.nama_siswa
+		GROUP BY s.id_siswa, s.nama_siswa, s.nohp_ortu
 		ORDER BY s.nama_siswa`, kelasID, awal, akhir)
 	if err != nil {
 		serverError(w, err)
@@ -244,13 +244,13 @@ func (a *App) absensiRekap(w http.ResponseWriter, r *http.Request) {
 	out := []M{}
 	for rows.Next() {
 		var id int64
-		var nama string
+		var nama, hp string
 		var h, i, s, al int
-		if err := rows.Scan(&id, &nama, &h, &i, &s, &al); err != nil {
+		if err := rows.Scan(&id, &nama, &hp, &h, &i, &s, &al); err != nil {
 			serverError(w, err)
 			return
 		}
-		out = append(out, M{"id_siswa": id, "nama_siswa": nama, "hadir": h, "izin": i, "sakit": s, "alfa": al,
+		out = append(out, M{"id_siswa": id, "nama_siswa": nama, "nohp_ortu": hp, "hadir": h, "izin": i, "sakit": s, "alfa": al,
 			"persen_hadir": persen(h, h+i+s+al)})
 	}
 	if err := rows.Err(); err != nil {
