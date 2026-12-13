@@ -62,3 +62,7 @@ export const updateLatar = (formData) => post("/latar/update", formData).then(af
 export const addArtikel = (formData) => post("/artikel", formData).then(afterWrite("/artikel", "/beranda"))
 export const updateArtikel = (id, formData) => post(`/artikel/${id}`, formData).then(afterWrite("/artikel", "/beranda"))
 export const deleteArtikel = (id) => del(`/artikel/${id}`).then(afterWrite("/artikel", "/beranda"))
+export const getAbsensi = (kelas_id, tanggal) => get("/absensi", { query: { kelas_id, tanggal }, ttl: 0 })
+export const saveAbsensi = (data) => post("/absensi", data).then(afterWrite("/absensi"))
+export const getRekapAbsensi = (kelas_id, bulan) => get("/absensi/rekap", { query: { kelas_id, bulan }, ttl: 0 })
+export const getAbsensiSaya = (bulan) => get("/absensi-saya", { query: bulan ? { bulan } : undefined, ttl: 0 })

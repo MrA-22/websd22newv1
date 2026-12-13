@@ -465,6 +465,10 @@ func (a *App) siswaDelete(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	if err = hapusAbsensiSiswa(tx, r, id); err != nil {
+		serverError(w, err)
+		return
+	}
 	if _, err = tx.ExecContext(r.Context(), `DELETE FROM siswa WHERE id_siswa = $1`, id); err != nil {
 		serverError(w, err)
 		return

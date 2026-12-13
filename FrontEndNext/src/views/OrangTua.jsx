@@ -1,11 +1,74 @@
 "use client"
 
-import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar } from "react-icons/hi"
-import { getSiswaSaya } from "../lib/api"
+import { useState } from "react"
+import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar, HiOutlineClipboardCheck } from "react-icons/hi"
+import { getAbsensiSaya, getSiswaSaya } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { nilaiColor, tanggal } from "../lib/format"
-import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Skeleton } from "../components/ui"
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, Skeleton } from "../components/ui"
+
+const ABS = {
+  hadir: { label: "Hadir", color: "green" },
+  izin: { label: "Izin", color: "blue" },
+  sakit: { label: "Sakit", color: "amber" },
+  alfa: { label: "Alfa", color: "red" },
+}
+
+function bulanSekarang() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+}
+
+function AbsensiCard() {
+  const [bulan, setBulan] = useState(bulanSekarang())
+  const { data, loading, error, refetch } = useQuery(`/absensi-saya?bulan=${bulan}`, () => getAbsensiSaya(bulan))
+  const b = data?.bulan_ini
+  const k = data?.keseluruhan
+  const catatan = (data?.catatan || []).filter((c) => c.status !== "hadir")
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="font-bold text-slate-900">Kehadiran</h2>
+        <Input type="month" aria-label="Pilih bulan" value={bulan} max={bulanSekarang()} className="sm:w-44"
+          onChange={(e) => e.target.value && setBulan(e.target.value)} />
+      </div>
+      {error && !data ? (
+        <ErrorState error={error} onRetry={refetch} />
+      ) : loading && !data ? (
+        <div className="space-y-3 p-5"><Skeleton className="h-16" /><Skeleton className="h-10" /></div>
+      ) : !k?.total ? (
+        <EmptyState icon={HiOutlineClipboardCheck} title="Absensi belum tersedia" text="Kehadiran akan tampil setelah dicatat oleh wali kelas." />
+      ) : (
+        <div className="space-y-4 p-5">
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {Object.keys(ABS).map((key) => (
+              <div key={key} className="rounded-xl bg-slate-50 px-2 py-3">
+                <p className="text-xl font-extrabold text-slate-900">{b?.[key] ?? 0}</p>
+                <p className="text-xs font-medium text-slate-500">{ABS[key].label}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-sm text-slate-600">
+            Bulan ini: {b?.total ? <span className="font-semibold text-slate-900">{b.persen_hadir}% hadir</span> : "belum ada catatan"}
+            {" · "}Keseluruhan: <span className="font-semibold text-slate-900">{k.persen_hadir}% hadir</span> dari {k.total} hari tercatat
+          </p>
+          {catatan.length > 0 && (
+            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+              {catatan.slice(0, 10).map((c) => (
+                <li key={c.tanggal} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                  <span className="text-slate-700">{tanggal(c.tanggal)}{c.keterangan ? ` · ${c.keterangan}` : ""}</span>
+                  <Badge color={ABS[c.status]?.color || "slate"}>{ABS[c.status]?.label || c.status}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}
 
 export default function OrangTua() {
   const { logout } = useAuth()
@@ -74,6 +137,8 @@ export default function OrangTua() {
           )}
         </Card>
       </div>
+
+      <AbsensiCard />
 
       <Card className="overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-bold text-slate-900">Nilai Mata Pelajaran</h2></div>

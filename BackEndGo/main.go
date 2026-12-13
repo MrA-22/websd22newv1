@@ -141,6 +141,10 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("PUT /api/nilai/{id}", adminGuru(a.nilaiUpdate))
 	mux.HandleFunc("GET /api/rekap-kelas", adminGuru(a.rekapKelas))
 	mux.HandleFunc("GET /api/rekap-nilai", adminGuru(a.rekapSiswa))
+	mux.HandleFunc("GET /api/absensi", adminGuru(a.absensiList))
+	mux.HandleFunc("POST /api/absensi", adminGuru(a.absensiStore))
+	mux.HandleFunc("GET /api/absensi/rekap", adminGuru(a.absensiRekap))
+	mux.HandleFunc("GET /api/absensi-saya", a.auth("siswa")(a.absensiSaya))
 	mux.HandleFunc("GET /api/jadwal", adminGuru(a.jadwalList))
 	mux.HandleFunc("GET /api/jadwal-hari-ini", adminGuru(a.jadwalHariIni))
 
@@ -193,6 +197,19 @@ func (a *App) ensureSchema(ctx context.Context) {
 		`ALTER TABLE permintaan_sandi ADD COLUMN IF NOT EXISTS id_guru BIGINT`,
 		`CREATE INDEX IF NOT EXISTS idx_permintaan_sandi_guru ON permintaan_sandi (id_guru, status)`,
 		`CREATE INDEX IF NOT EXISTS idx_permintaan_sandi_siswa ON permintaan_sandi (id_siswa, status)`,
+		// Absensi harian (satu baris per siswa per tanggal)
+		`CREATE TABLE IF NOT EXISTS absensi_harian (
+			id BIGSERIAL PRIMARY KEY,
+			id_siswa BIGINT NOT NULL,
+			id_kelas BIGINT NOT NULL,
+			tanggal DATE NOT NULL,
+			status TEXT NOT NULL CHECK (status IN ('hadir','izin','sakit','alfa')),
+			keterangan TEXT,
+			dicatat_oleh TEXT,
+			diubah TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			UNIQUE (id_siswa, tanggal)
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_absensi_kelas_tgl ON absensi_harian (id_kelas, tanggal)`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {
