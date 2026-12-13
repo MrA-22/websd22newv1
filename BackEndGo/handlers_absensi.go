@@ -60,7 +60,7 @@ func (a *App) kelasAbsensi(w http.ResponseWriter, r *http.Request, kelasID int64
 		return false
 	}
 	if !boleh {
-		fail(w, http.StatusForbidden, "Anda hanya dapat mengelola absensi kelas yang Anda ampu.")
+		fail(w, http.StatusForbidden, "Anda hanya dapat mengakses kelas yang Anda ampu.")
 		return false
 	}
 	return true
@@ -336,8 +336,11 @@ func (a *App) absensiSaya(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// hapusAbsensiSiswa dipakai saat siswa dihapus agar tidak ada data yatim.
+// hapusAbsensiSiswa dipakai saat siswa dihapus agar absensi dan catatan rapornya tidak menjadi data yatim.
 func hapusAbsensiSiswa(tx *sql.Tx, r *http.Request, idSiswa int64) error {
-	_, err := tx.ExecContext(r.Context(), `DELETE FROM absensi_harian WHERE id_siswa = $1`, idSiswa)
+	if _, err := tx.ExecContext(r.Context(), `DELETE FROM absensi_harian WHERE id_siswa = $1`, idSiswa); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(r.Context(), `DELETE FROM catatan_rapor WHERE id_siswa = $1`, idSiswa)
 	return err
 }

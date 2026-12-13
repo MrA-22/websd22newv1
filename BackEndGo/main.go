@@ -145,6 +145,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/absensi", adminGuru(a.absensiStore))
 	mux.HandleFunc("GET /api/absensi/rekap", adminGuru(a.absensiRekap))
 	mux.HandleFunc("GET /api/absensi-saya", a.auth("siswa")(a.absensiSaya))
+	mux.HandleFunc("GET /api/rapor", adminGuru(a.raporKelas))
+	mux.HandleFunc("PUT /api/rapor/catatan", adminGuru(a.raporCatatan))
+	mux.HandleFunc("GET /api/rapor-saya", a.auth("siswa")(a.raporSaya))
 	mux.HandleFunc("GET /api/jadwal", adminGuru(a.jadwalList))
 	mux.HandleFunc("GET /api/jadwal-hari-ini", adminGuru(a.jadwalHariIni))
 
@@ -210,6 +213,17 @@ func (a *App) ensureSchema(ctx context.Context) {
 			UNIQUE (id_siswa, tanggal)
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_absensi_kelas_tgl ON absensi_harian (id_kelas, tanggal)`,
+		// Catatan wali kelas untuk rapor (satu per siswa per tahun ajaran & semester)
+		`CREATE TABLE IF NOT EXISTS catatan_rapor (
+			id BIGSERIAL PRIMARY KEY,
+			id_siswa BIGINT NOT NULL,
+			tahun_ajaran TEXT NOT NULL DEFAULT '',
+			semester TEXT NOT NULL DEFAULT '',
+			catatan TEXT,
+			dicatat_oleh TEXT,
+			diubah TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			UNIQUE (id_siswa, tahun_ajaran, semester)
+		)`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {

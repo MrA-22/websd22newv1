@@ -1,12 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar, HiOutlineClipboardCheck } from "react-icons/hi"
-import { getAbsensiSaya, getSiswaSaya } from "../lib/api"
+import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar, HiOutlineClipboardCheck, HiOutlineDocumentDownload } from "react-icons/hi"
+import { getAbsensiSaya, getRaporSaya, getSiswaSaya } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { nilaiColor, tanggal } from "../lib/format"
-import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, Skeleton } from "../components/ui"
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, Skeleton, useToast } from "../components/ui"
 
 const ABS = {
   hadir: { label: "Hadir", color: "green" },
@@ -72,8 +72,22 @@ function AbsensiCard() {
 
 export default function OrangTua() {
   const { logout } = useAuth()
+  const toast = useToast()
+  const [unduh, setUnduh] = useState(false)
   // Hanya data anak sendiri (bukan seluruh siswa) → cepat & aman
   const { data, loading, error, refetch } = useQuery("/siswa-saya", getSiswaSaya)
+
+  const unduhRapor = async () => {
+    setUnduh(true)
+    try {
+      const [res, mod] = await Promise.all([getRaporSaya(), import("../lib/exportRapor")])
+      mod.exportRaporPDF([res.data], mod.namaFileRapor(res.data))
+    } catch (err) {
+      toast.error(err.message || "Gagal membuat rapor")
+    } finally {
+      setUnduh(false)
+    }
+  }
 
   if (error && !data) return <div className="mx-auto max-w-2xl py-16"><ErrorState error={error} onRetry={refetch} /></div>
 
@@ -88,7 +102,10 @@ export default function OrangTua() {
           <h1 className="gradient-text text-2xl font-extrabold sm:text-3xl">Dashboard Orang Tua</h1>
           <p className="text-sm text-slate-500">Pantau hasil belajar anak Anda</p>
         </div>
-        <Button variant="secondary" size="sm" icon={HiOutlineLogout} onClick={logout}>Keluar</Button>
+        <div className="flex shrink-0 gap-2">
+          <Button size="sm" icon={HiOutlineDocumentDownload} loading={unduh} onClick={unduhRapor}>Unduh Rapor</Button>
+          <Button variant="secondary" size="sm" icon={HiOutlineLogout} onClick={logout}>Keluar</Button>
+        </div>
       </div>
 
       <Card className="overflow-hidden p-0">

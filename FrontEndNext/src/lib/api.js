@@ -66,3 +66,6 @@ export const getAbsensi = (kelas_id, tanggal) => get("/absensi", { query: { kela
 export const saveAbsensi = (data) => post("/absensi", data).then(afterWrite("/absensi"))
 export const getRekapAbsensi = (kelas_id, bulan) => get("/absensi/rekap", { query: { kelas_id, bulan }, ttl: 0 })
 export const getAbsensiSaya = (bulan) => get("/absensi-saya", { query: bulan ? { bulan } : undefined, ttl: 0 })
+export const getRaporKelas = (kelas_id) => get("/rapor", { query: { kelas_id }, ttl: 0 })
+export const saveCatatanRapor = (data) => put("/rapor/catatan", data).then(afterWrite("/rapor"))
+export const getRaporSaya = () => get("/rapor-saya", { ttl: 0 })
