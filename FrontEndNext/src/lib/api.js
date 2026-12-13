@@ -62,10 +62,16 @@ export const updateLatar = (formData) => post("/latar/update", formData).then(af
 export const addArtikel = (formData) => post("/artikel", formData).then(afterWrite("/artikel", "/beranda"))
 export const updateArtikel = (id, formData) => post(`/artikel/${id}`, formData).then(afterWrite("/artikel", "/beranda"))
 export const deleteArtikel = (id) => del(`/artikel/${id}`).then(afterWrite("/artikel", "/beranda"))
-export const getAbsensi = (kelas_id, tanggal) => get("/absensi", { query: { kelas_id, tanggal }, ttl: 0 })
-export const saveAbsensi = (data) => post("/absensi", data).then(afterWrite("/absensi"))
-export const getRekapAbsensi = (kelas_id, bulan) => get("/absensi/rekap", { query: { kelas_id, bulan }, ttl: 0 })
-export const getAbsensiSaya = (bulan) => get("/absensi-saya", { query: bulan ? { bulan } : undefined, ttl: 0 })
-export const getRaporKelas = (kelas_id) => get("/rapor", { query: { kelas_id }, ttl: 0 })
-export const saveCatatanRapor = (data) => put("/rapor/catatan", data).then(afterWrite("/rapor"))
-export const getRaporSaya = () => get("/rapor-saya", { ttl: 0 })
+
+// ===== PENGUMUMAN =====
+export const getPengumuman = () => get("/pengumuman", { ttl: 30000 })
+export const getPengumumanSemua = () => get("/pengumuman/semua", { ttl: 0 })
+export const addPengumuman = (data) => post("/pengumuman", data).then(afterWrite("/pengumuman"))
+export const updatePengumuman = (id, data) => put(`/pengumuman/${id}`, data).then(afterWrite("/pengumuman"))
+export const deletePengumuman = (id) => del(`/pengumuman/${id}`).then(afterWrite("/pengumuman"))
+
+// ===== ABSENSI =====
+export const getAbsensi = (kelas_id, tanggal) => get("/absensi", { query: { kelas_id, tanggal }, ttl: 0, force: true })
+export const simpanAbsensi = (data) => post("/absensi", data).then(afterWrite("/absensi"))
+export const getRekapAbsensi = (kelas_id, bulan) => get("/absensi/rekap", { query: { kelas_id, bulan }, ttl: 0, force: true })
+export const getAbsensiSaya = (bulan) => get("/absensi-saya", { query: bulan ? { bulan } : undefined, ttl: 30000 })

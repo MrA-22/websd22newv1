@@ -1,5 +1,5 @@
 import { RequireAuth } from "../../../lib/auth"
-import V from "../../../views/PanelAbsensi"
+import V from "../../../views/Absensi"
 
 export default function Page() {
   return (

@@ -114,6 +114,16 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/artikel", pub(a.artikelList))
 	mux.HandleFunc("GET /api/artikel/{id}", pub(a.artikelShow))
 	mux.HandleFunc("GET /api/guru", pub(a.guruList))
+	mux.HandleFunc("GET /api/pengumuman", pub(a.pengumumanList))
+	mux.HandleFunc("GET /api/pengumuman/semua", admin(a.pengumumanSemua))
+	mux.HandleFunc("POST /api/pengumuman", admin(a.pengumumanStore))
+	mux.HandleFunc("PUT /api/pengumuman/{id}", admin(a.pengumumanUpdate))
+	mux.HandleFunc("DELETE /api/pengumuman/{id}", admin(a.pengumumanDelete))
+
+	mux.HandleFunc("GET /api/absensi", adminGuru(a.absensiGet))
+	mux.HandleFunc("POST /api/absensi", adminGuru(a.absensiSimpan))
+	mux.HandleFunc("GET /api/absensi/rekap", adminGuru(a.absensiRekap))
+	mux.HandleFunc("GET /api/absensi-saya", a.auth("siswa")(a.absensiSaya))
 
 	mux.HandleFunc("GET /api/akun/admin", admin(a.akunAdminList))
 	mux.HandleFunc("POST /api/akun/admin", admin(a.akunAdminStore))
@@ -141,13 +151,6 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("PUT /api/nilai/{id}", adminGuru(a.nilaiUpdate))
 	mux.HandleFunc("GET /api/rekap-kelas", adminGuru(a.rekapKelas))
 	mux.HandleFunc("GET /api/rekap-nilai", adminGuru(a.rekapSiswa))
-	mux.HandleFunc("GET /api/absensi", adminGuru(a.absensiList))
-	mux.HandleFunc("POST /api/absensi", adminGuru(a.absensiStore))
-	mux.HandleFunc("GET /api/absensi/rekap", adminGuru(a.absensiRekap))
-	mux.HandleFunc("GET /api/absensi-saya", a.auth("siswa")(a.absensiSaya))
-	mux.HandleFunc("GET /api/rapor", adminGuru(a.raporKelas))
-	mux.HandleFunc("PUT /api/rapor/catatan", adminGuru(a.raporCatatan))
-	mux.HandleFunc("GET /api/rapor-saya", a.auth("siswa")(a.raporSaya))
 	mux.HandleFunc("GET /api/jadwal", adminGuru(a.jadwalList))
 	mux.HandleFunc("GET /api/jadwal-hari-ini", adminGuru(a.jadwalHariIni))
 
@@ -199,31 +202,30 @@ func (a *App) ensureSchema(ctx context.Context) {
 		`ALTER TABLE permintaan_sandi ALTER COLUMN id_siswa DROP NOT NULL`,
 		`ALTER TABLE permintaan_sandi ADD COLUMN IF NOT EXISTS id_guru BIGINT`,
 		`CREATE INDEX IF NOT EXISTS idx_permintaan_sandi_guru ON permintaan_sandi (id_guru, status)`,
-		`CREATE INDEX IF NOT EXISTS idx_permintaan_sandi_siswa ON permintaan_sandi (id_siswa, status)`,
-		// Absensi harian (satu baris per siswa per tanggal)
+		// Absensi harian (satu baris per siswa per tanggal) dan pengumuman
 		`CREATE TABLE IF NOT EXISTS absensi_harian (
 			id BIGSERIAL PRIMARY KEY,
 			id_siswa BIGINT NOT NULL,
-			id_kelas BIGINT NOT NULL,
+			id_kelas BIGINT,
 			tanggal DATE NOT NULL,
-			status TEXT NOT NULL CHECK (status IN ('hadir','izin','sakit','alfa')),
+			status TEXT NOT NULL,
 			keterangan TEXT,
 			dicatat_oleh TEXT,
-			diubah TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			diperbarui TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 			UNIQUE (id_siswa, tanggal)
 		)`,
-		`CREATE INDEX IF NOT EXISTS idx_absensi_kelas_tgl ON absensi_harian (id_kelas, tanggal)`,
-		// Catatan wali kelas untuk rapor (satu per siswa per tahun ajaran & semester)
-		`CREATE TABLE IF NOT EXISTS catatan_rapor (
+		`CREATE INDEX IF NOT EXISTS idx_absensi_kelas_tanggal ON absensi_harian (id_kelas, tanggal)`,
+		`CREATE TABLE IF NOT EXISTS pengumuman (
 			id BIGSERIAL PRIMARY KEY,
-			id_siswa BIGINT NOT NULL,
-			tahun_ajaran TEXT NOT NULL DEFAULT '',
-			semester TEXT NOT NULL DEFAULT '',
-			catatan TEXT,
-			dicatat_oleh TEXT,
-			diubah TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-			UNIQUE (id_siswa, tahun_ajaran, semester)
+			judul TEXT NOT NULL,
+			isi TEXT NOT NULL,
+			target TEXT NOT NULL DEFAULT 'semua',
+			penting BOOLEAN NOT NULL DEFAULT FALSE,
+			berlaku_sampai DATE,
+			dibuat_oleh TEXT,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		)`,
+		`CREATE INDEX IF NOT EXISTS idx_permintaan_sandi_siswa ON permintaan_sandi (id_siswa, status)`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {

@@ -6,6 +6,7 @@ import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { hhmm } from "../lib/format"
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Skeleton } from "../components/ui"
+import PengumumanList from "../components/PengumumanList"
 
 export default function GuruHome() {
   const { user } = useAuth()
@@ -37,6 +38,7 @@ export default function GuruHome() {
           </ul>
         )}
       </Card>
+      <div className="mt-6"><PengumumanList title="Pengumuman untuk Guru" limit={5} /></div>
     </>
   )
 }

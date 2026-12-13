@@ -1,93 +1,58 @@
 package main
 
 import (
-	"database/sql"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// Absensi harian siswa. Tabel `absensi_harian` dibuat otomatis saat API start (lihat ensureSchema).
-// Hak akses: admin semua kelas; guru hanya kelas yang ia wali (sama seperti nilai).
+var statusAbsen = map[string]bool{"hadir": true, "izin": true, "sakit": true, "alfa": true}
 
-var statusAbsensi = map[string]bool{"hadir": true, "izin": true, "sakit": true, "alfa": true}
+func (a *App) hariIni() string { return time.Now().In(a.loc).Format("2006-01-02") }
 
-// hariIni = tanggal hari ini menurut zona waktu sekolah (SCHOOL_TIMEZONE), format YYYY-MM-DD.
-func (a *App) hariIni() string {
-	return time.Now().In(a.loc).Format("2006-01-02")
-}
-
-// awalBulan membaca "YYYY-MM"; kosong = bulan berjalan. Hasil: tanggal 1 bulan itu (UTC).
-func (a *App) awalBulan(s string) (time.Time, bool) {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		n := time.Now().In(a.loc)
-		return time.Date(n.Year(), n.Month(), 1, 0, 0, 0, 0, time.UTC), true
+// bolehKelas: admin bebas; guru hanya kelas yang ia ajar (wali kelas / punya jadwal di kelas itu).
+func (a *App) bolehKelas(r *http.Request, kelasID int64) (bool, error) {
+	c := claimsOf(r)
+	if c == nil || c.Role != "guru" {
+		return true, nil
 	}
-	t, err := time.Parse("2006-01", s)
+	ids, err := a.kelasDiajarIDs(r, c)
 	if err != nil {
-		return time.Time{}, false
+		return false, err
 	}
-	return t, true
+	return containsID(ids, kelasID), nil
 }
 
-func persen(hadir, total int) float64 {
-	if total <= 0 {
-		return 0
-	}
-	return float64(int(float64(hadir)/float64(total)*1000+0.5)) / 10
+func queryInt(r *http.Request, key string) int64 {
+	n, _ := strconv.ParseInt(r.URL.Query().Get(key), 10, 64)
+	return n
 }
 
-// kelasAbsensi memvalidasi kelas_id dan hak akses. Mengembalikan false bila respons error sudah dikirim.
-func (a *App) kelasAbsensi(w http.ResponseWriter, r *http.Request, kelasID int64) bool {
-	if kelasID <= 0 {
-		fail(w, http.StatusUnprocessableEntity, "Kelas wajib dipilih.")
-		return false
+// GET /api/absensi?kelas_id=&tanggal=YYYY-MM-DD — daftar siswa kelas + status hari itu.
+func (a *App) absensiGet(w http.ResponseWriter, r *http.Request) {
+	kelasID := queryInt(r, "kelas_id")
+	tgl := r.URL.Query().Get("tanggal")
+	if tgl == "" {
+		tgl = a.hariIni()
 	}
-	var ada bool
-	if err := a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM kelas WHERE id_kelas = $1)`, kelasID).Scan(&ada); err != nil {
-		serverError(w, err)
-		return false
-	}
-	if !ada {
-		fail(w, http.StatusNotFound, "Kelas tidak ditemukan.")
-		return false
-	}
-	boleh, err := a.kelasBolehDiakses(r, kelasID)
-	if err != nil {
-		serverError(w, err)
-		return false
-	}
-	if !boleh {
-		fail(w, http.StatusForbidden, "Anda hanya dapat mengakses kelas yang Anda ampu.")
-		return false
-	}
-	return true
-}
-
-// GET /api/absensi?kelas_id=1&tanggal=2026-12-14 — daftar siswa satu kelas beserta status hari itu.
-func (a *App) absensiList(w http.ResponseWriter, r *http.Request) {
-	kelasID, _ := strconv.ParseInt(r.URL.Query().Get("kelas_id"), 10, 64)
-	if !a.kelasAbsensi(w, r, kelasID) {
+	if _, err := time.Parse("2006-01-02", tgl); err != nil || kelasID <= 0 {
+		fail(w, http.StatusUnprocessableEntity, "Kelas dan tanggal wajib diisi dengan benar.")
 		return
 	}
-	tanggal := strings.TrimSpace(r.URL.Query().Get("tanggal"))
-	if tanggal == "" {
-		tanggal = a.hariIni()
-	}
-	tgl, err := time.Parse("2006-01-02", tanggal)
+	allowed, err := a.bolehKelas(r, kelasID)
 	if err != nil {
-		fail(w, http.StatusUnprocessableEntity, "Tanggal tidak valid.")
+		serverError(w, err)
+		return
+	}
+	if !allowed {
+		fail(w, http.StatusForbidden, "Anda hanya dapat mengelola absensi kelas yang Anda ajar.")
 		return
 	}
 
-	rows, err := a.db.QueryContext(r.Context(), `SELECT s.id_siswa, s.nama_siswa, COALESCE(s.nisn::text,''),
-		COALESCE(ab.status,''), COALESCE(ab.keterangan,''), COALESCE(s.nohp_ortu,'')
-		FROM siswa s
-		LEFT JOIN absensi_harian ab ON ab.id_siswa = s.id_siswa AND ab.tanggal = $2
-		WHERE s.id_kelas = $1
-		ORDER BY s.nama_siswa`, kelasID, tgl)
+	rows, err := a.db.QueryContext(r.Context(), `SELECT s.id_siswa, s.nama_siswa, COALESCE(s.nisn::text,''), COALESCE(h.status,''), COALESCE(h.keterangan,'')
+		FROM siswa s LEFT JOIN absensi_harian h ON h.id_siswa = s.id_siswa AND h.tanggal = $2::date
+		WHERE s.id_kelas = $1 ORDER BY s.nama_siswa`, kelasID, tgl)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -95,28 +60,28 @@ func (a *App) absensiList(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 
 	out := []M{}
-	sudah := false
+	terisi := 0
 	for rows.Next() {
 		var id int64
-		var nama, nisn, status, ket, hp string
-		if err := rows.Scan(&id, &nama, &nisn, &status, &ket, &hp); err != nil {
+		var nama, nisn, st, ket string
+		if err := rows.Scan(&id, &nama, &nisn, &st, &ket); err != nil {
 			serverError(w, err)
 			return
 		}
-		if status != "" {
-			sudah = true
+		if st != "" {
+			terisi++
 		}
-		out = append(out, M{"id_siswa": id, "nama_siswa": nama, "nisn": nisn, "status": status, "keterangan": ket, "nohp_ortu": hp})
+		out = append(out, M{"id_siswa": id, "nama_siswa": nama, "nisn": nisn, "status": st, "keterangan": ket})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, M{"status": "success", "tanggal": tanggal, "sudah_diisi": sudah, "data": out})
+	writeJSON(w, http.StatusOK, M{"tanggal": tgl, "kelas_id": kelasID, "sudah_diisi": terisi > 0, "data": out})
 }
 
-// POST /api/absensi — simpan absensi satu kelas untuk satu tanggal (boleh diulang: data lama diperbarui).
-func (a *App) absensiStore(w http.ResponseWriter, r *http.Request) {
+// POST /api/absensi — simpan (upsert) absensi satu kelas untuk satu tanggal.
+func (a *App) absensiSimpan(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		KelasID int64  `json:"kelas_id"`
 		Tanggal string `json:"tanggal"`
@@ -130,111 +95,123 @@ func (a *App) absensiStore(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "Permintaan tidak valid.")
 		return
 	}
-	if !a.kelasAbsensi(w, r, in.KelasID) {
+	tgl, err := time.Parse("2006-01-02", in.Tanggal)
+	if err != nil || in.KelasID <= 0 || len(in.Items) == 0 {
+		fail(w, http.StatusUnprocessableEntity, "Kelas, tanggal, dan data absensi wajib diisi.")
 		return
 	}
-	tgl, err := time.Parse("2006-01-02", strings.TrimSpace(in.Tanggal))
+	if in.Tanggal > a.hariIni() {
+		fail(w, http.StatusUnprocessableEntity, "Tidak dapat mengisi absensi untuk tanggal yang belum tiba.")
+		return
+	}
+	if len(in.Items) > 300 {
+		fail(w, http.StatusUnprocessableEntity, "Terlalu banyak data dalam satu permintaan.")
+		return
+	}
+	_ = tgl
+
+	allowed, err := a.bolehKelas(r, in.KelasID)
 	if err != nil {
-		fail(w, http.StatusUnprocessableEntity, "Tanggal tidak valid.")
+		serverError(w, err)
 		return
 	}
-	if tgl.Format("2006-01-02") > a.hariIni() {
-		fail(w, http.StatusUnprocessableEntity, "Absensi tidak dapat diisi untuk tanggal yang belum tiba.")
-		return
-	}
-	if len(in.Items) == 0 || len(in.Items) > 200 {
-		fail(w, http.StatusUnprocessableEntity, "Daftar absensi kosong atau terlalu banyak.")
+	if !allowed {
+		fail(w, http.StatusForbidden, "Anda hanya dapat mengelola absensi kelas yang Anda ajar.")
 		return
 	}
 
-	// Hanya siswa yang memang berada di kelas ini yang boleh disimpan.
+	// Hanya siswa yang benar-benar ada di kelas tersebut yang boleh disimpan
+	valid := map[int64]bool{}
 	srows, err := a.db.QueryContext(r.Context(), `SELECT id_siswa FROM siswa WHERE id_kelas = $1`, in.KelasID)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	valid := map[int64]bool{}
 	for srows.Next() {
 		var id int64
-		if err := srows.Scan(&id); err != nil {
-			srows.Close()
-			serverError(w, err)
-			return
+		if err := srows.Scan(&id); err == nil {
+			valid[id] = true
 		}
-		valid[id] = true
 	}
 	srows.Close()
-	if err := srows.Err(); err != nil {
-		serverError(w, err)
-		return
-	}
 
-	pencatat := claimsOf(r).Name
-	tx, err := a.db.BeginTx(r.Context(), nil)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	defer tx.Rollback()
-
+	var sb strings.Builder
+	sb.WriteString(`INSERT INTO absensi_harian (id_siswa, id_kelas, tanggal, status, keterangan, dicatat_oleh, diperbarui) VALUES `)
+	args := make([]any, 0, len(in.Items)*6)
+	n := 0
 	seen := map[int64]bool{}
+	oleh := claimsOf(r).Name
 	for _, it := range in.Items {
 		st := strings.ToLower(strings.TrimSpace(it.Status))
-		if !valid[it.IDSiswa] {
-			fail(w, http.StatusUnprocessableEntity, "Ada siswa yang bukan anggota kelas ini.")
+		if !statusAbsen[st] {
+			fail(w, http.StatusUnprocessableEntity, "Status absensi tidak valid.")
 			return
 		}
-		if !statusAbsensi[st] {
-			fail(w, http.StatusUnprocessableEntity, "Status absensi harus hadir, izin, sakit, atau alfa.")
+		if !valid[it.IDSiswa] {
+			fail(w, http.StatusUnprocessableEntity, "Ada siswa yang bukan anggota kelas ini.")
 			return
 		}
 		if seen[it.IDSiswa] {
 			continue
 		}
 		seen[it.IDSiswa] = true
-		ket := stripTags(it.Keterangan)
-		if rs := []rune(ket); len(rs) > 200 {
-			ket = string(rs[:200])
+		if n > 0 {
+			sb.WriteString(",")
 		}
-		if _, err := tx.ExecContext(r.Context(), `INSERT INTO absensi_harian (id_siswa, id_kelas, tanggal, status, keterangan, dicatat_oleh, diubah)
-			VALUES ($1, $2, $3, $4, $5, $6, NOW())
-			ON CONFLICT (id_siswa, tanggal) DO UPDATE SET id_kelas = EXCLUDED.id_kelas, status = EXCLUDED.status,
-				keterangan = EXCLUDED.keterangan, dicatat_oleh = EXCLUDED.dicatat_oleh, diubah = NOW()`,
-			it.IDSiswa, in.KelasID, tgl, st, ket, pencatat); err != nil {
-			serverError(w, err)
-			return
+		b := n * 6
+		sb.WriteString("($" + strconv.Itoa(b+1) + ",$" + strconv.Itoa(b+2) + ",$" + strconv.Itoa(b+3) + "::date,$" + strconv.Itoa(b+4) + ",$" + strconv.Itoa(b+5) + ",$" + strconv.Itoa(b+6) + ",NOW())")
+		ket := strings.TrimSpace(it.Keterangan)
+		if len([]rune(ket)) > 300 {
+			ket = string([]rune(ket)[:300])
 		}
+		args = append(args, it.IDSiswa, in.KelasID, in.Tanggal, st, nullIfEmpty(ket), oleh)
+		n++
 	}
-	if err := tx.Commit(); err != nil {
+	sb.WriteString(` ON CONFLICT (id_siswa, tanggal) DO UPDATE SET status = EXCLUDED.status, keterangan = EXCLUDED.keterangan,
+		id_kelas = EXCLUDED.id_kelas, dicatat_oleh = EXCLUDED.dicatat_oleh, diperbarui = NOW()`)
+
+	if _, err := a.db.ExecContext(r.Context(), sb.String(), args...); err != nil {
 		serverError(w, err)
 		return
 	}
-	ok(w, "Absensi berhasil disimpan", M{"jumlah": len(seen)})
+	ok(w, "Absensi berhasil disimpan", M{"disimpan": n})
 }
 
-// GET /api/absensi/rekap?kelas_id=1&bulan=2026-12 — rekap per siswa untuk satu bulan.
-func (a *App) absensiRekap(w http.ResponseWriter, r *http.Request) {
-	kelasID, _ := strconv.ParseInt(r.URL.Query().Get("kelas_id"), 10, 64)
-	if !a.kelasAbsensi(w, r, kelasID) {
-		return
+func bulanRentang(bulan string) (string, string, bool) {
+	t, err := time.Parse("2006-01", bulan)
+	if err != nil {
+		return "", "", false
 	}
-	awal, valid := a.awalBulan(r.URL.Query().Get("bulan"))
-	if !valid {
-		fail(w, http.StatusUnprocessableEntity, "Bulan tidak valid (format YYYY-MM).")
-		return
-	}
-	akhir := awal.AddDate(0, 1, 0)
+	return t.Format("2006-01-02"), t.AddDate(0, 1, 0).Format("2006-01-02"), true
+}
 
-	rows, err := a.db.QueryContext(r.Context(), `SELECT s.id_siswa, s.nama_siswa, COALESCE(s.nohp_ortu,''),
-		COUNT(*) FILTER (WHERE ab.status = 'hadir'),
-		COUNT(*) FILTER (WHERE ab.status = 'izin'),
-		COUNT(*) FILTER (WHERE ab.status = 'sakit'),
-		COUNT(*) FILTER (WHERE ab.status = 'alfa')
-		FROM siswa s
-		LEFT JOIN absensi_harian ab ON ab.id_siswa = s.id_siswa AND ab.tanggal >= $2 AND ab.tanggal < $3
-		WHERE s.id_kelas = $1
-		GROUP BY s.id_siswa, s.nama_siswa, s.nohp_ortu
-		ORDER BY s.nama_siswa`, kelasID, awal, akhir)
+// GET /api/absensi/rekap?kelas_id=&bulan=YYYY-MM — rekap per siswa.
+func (a *App) absensiRekap(w http.ResponseWriter, r *http.Request) {
+	kelasID := queryInt(r, "kelas_id")
+	bulan := r.URL.Query().Get("bulan")
+	if bulan == "" {
+		bulan = time.Now().In(a.loc).Format("2006-01")
+	}
+	awal, akhir, valid := bulanRentang(bulan)
+	if !valid || kelasID <= 0 {
+		fail(w, http.StatusUnprocessableEntity, "Kelas dan bulan wajib diisi dengan benar.")
+		return
+	}
+	allowed, err := a.bolehKelas(r, kelasID)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if !allowed {
+		fail(w, http.StatusForbidden, "Anda hanya dapat melihat absensi kelas yang Anda ajar.")
+		return
+	}
+
+	rows, err := a.db.QueryContext(r.Context(), `SELECT s.id_siswa, s.nama_siswa, COALESCE(s.nisn::text,''),
+		COUNT(*) FILTER (WHERE h.status = 'hadir'), COUNT(*) FILTER (WHERE h.status = 'izin'),
+		COUNT(*) FILTER (WHERE h.status = 'sakit'), COUNT(*) FILTER (WHERE h.status = 'alfa')
+		FROM siswa s LEFT JOIN absensi_harian h ON h.id_siswa = s.id_siswa AND h.tanggal >= $2::date AND h.tanggal < $3::date
+		WHERE s.id_kelas = $1 GROUP BY s.id_siswa, s.nama_siswa, s.nisn ORDER BY s.nama_siswa`, kelasID, awal, akhir)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -244,103 +221,67 @@ func (a *App) absensiRekap(w http.ResponseWriter, r *http.Request) {
 	out := []M{}
 	for rows.Next() {
 		var id int64
-		var nama, hp string
+		var nama, nisn string
 		var h, i, s, al int
-		if err := rows.Scan(&id, &nama, &hp, &h, &i, &s, &al); err != nil {
+		if err := rows.Scan(&id, &nama, &nisn, &h, &i, &s, &al); err != nil {
 			serverError(w, err)
 			return
 		}
-		out = append(out, M{"id_siswa": id, "nama_siswa": nama, "nohp_ortu": hp, "hadir": h, "izin": i, "sakit": s, "alfa": al,
-			"persen_hadir": persen(h, h+i+s+al)})
+		total := h + i + s + al
+		persen := 0.0
+		if total > 0 {
+			persen = float64(int(float64(h)/float64(total)*1000+0.5)) / 10
+		}
+		out = append(out, M{"id_siswa": id, "nama_siswa": nama, "nisn": nisn, "hadir": h, "izin": i, "sakit": s, "alfa": al, "persen": persen})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
 		return
 	}
 
-	var hari int
-	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(DISTINCT tanggal) FROM absensi_harian
-		WHERE id_kelas = $1 AND tanggal >= $2 AND tanggal < $3`, kelasID, awal, akhir).Scan(&hari); err != nil {
-		serverError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, M{"status": "success", "bulan": awal.Format("2006-01"), "hari_tercatat": hari, "data": out})
+	var hariEfektif int
+	_ = a.db.QueryRowContext(r.Context(), `SELECT COUNT(DISTINCT tanggal) FROM absensi_harian WHERE id_kelas = $1 AND tanggal >= $2::date AND tanggal < $3::date`,
+		kelasID, awal, akhir).Scan(&hariEfektif)
+
+	writeJSON(w, http.StatusOK, M{"bulan": bulan, "hari_tercatat": hariEfektif, "data": out})
 }
 
-// GET /api/absensi-saya?bulan=2026-12 — portal orang tua: kehadiran anaknya sendiri.
+// GET /api/absensi-saya?bulan=YYYY-MM — portal orang tua: kehadiran anak sendiri.
 func (a *App) absensiSaya(w http.ResponseWriter, r *http.Request) {
 	c := claimsOf(r)
-	awal, valid := a.awalBulan(r.URL.Query().Get("bulan"))
+	bulan := r.URL.Query().Get("bulan")
+	if bulan == "" {
+		bulan = time.Now().In(a.loc).Format("2006-01")
+	}
+	awal, akhir, valid := bulanRentang(bulan)
 	if !valid {
-		fail(w, http.StatusUnprocessableEntity, "Bulan tidak valid (format YYYY-MM).")
+		fail(w, http.StatusUnprocessableEntity, "Bulan tidak valid.")
 		return
 	}
-	akhir := awal.AddDate(0, 1, 0)
-
-	rows, err := a.db.QueryContext(r.Context(), `SELECT to_char(tanggal, 'YYYY-MM-DD'), status, COALESCE(keterangan,'')
-		FROM absensi_harian WHERE id_siswa = $1 AND tanggal >= $2 AND tanggal < $3
-		ORDER BY tanggal DESC`, c.ID, awal, akhir)
+	rows, err := a.db.QueryContext(r.Context(), `SELECT tanggal::text, status, COALESCE(keterangan,'') FROM absensi_harian
+		WHERE id_siswa = $1 AND tanggal >= $2::date AND tanggal < $3::date ORDER BY tanggal DESC`, c.ID, awal, akhir)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
 	defer rows.Close()
 
-	catatan := []M{}
-	bulanIni := map[string]int{"hadir": 0, "izin": 0, "sakit": 0, "alfa": 0}
+	list := []M{}
+	sum := M{"hadir": 0, "izin": 0, "sakit": 0, "alfa": 0}
 	for rows.Next() {
 		var tgl, st, ket string
 		if err := rows.Scan(&tgl, &st, &ket); err != nil {
 			serverError(w, err)
 			return
 		}
-		bulanIni[st]++
-		catatan = append(catatan, M{"tanggal": tgl, "status": st, "keterangan": ket})
+		list = append(list, M{"tanggal": tgl[:10], "status": st, "keterangan": ket})
+		if v, found := sum[st].(int); found {
+			sum[st] = v + 1
+		}
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
 		return
 	}
-
-	// Total keseluruhan (semua tanggal tercatat)
-	semua := map[string]int{"hadir": 0, "izin": 0, "sakit": 0, "alfa": 0}
-	trows, err := a.db.QueryContext(r.Context(), `SELECT status, COUNT(*) FROM absensi_harian WHERE id_siswa = $1 GROUP BY status`, c.ID)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	defer trows.Close()
-	for trows.Next() {
-		var st string
-		var n int
-		if err := trows.Scan(&st, &n); err != nil {
-			serverError(w, err)
-			return
-		}
-		semua[st] = n
-	}
-	if err := trows.Err(); err != nil {
-		serverError(w, err)
-		return
-	}
-
-	totBulan := bulanIni["hadir"] + bulanIni["izin"] + bulanIni["sakit"] + bulanIni["alfa"]
-	totSemua := semua["hadir"] + semua["izin"] + semua["sakit"] + semua["alfa"]
-	writeJSON(w, http.StatusOK, M{
-		"status": "success", "bulan": awal.Format("2006-01"),
-		"bulan_ini": M{"hadir": bulanIni["hadir"], "izin": bulanIni["izin"], "sakit": bulanIni["sakit"], "alfa": bulanIni["alfa"],
-			"total": totBulan, "persen_hadir": persen(bulanIni["hadir"], totBulan)},
-		"keseluruhan": M{"hadir": semua["hadir"], "izin": semua["izin"], "sakit": semua["sakit"], "alfa": semua["alfa"],
-			"total": totSemua, "persen_hadir": persen(semua["hadir"], totSemua)},
-		"catatan": catatan,
-	})
-}
-
-// hapusAbsensiSiswa dipakai saat siswa dihapus agar absensi dan catatan rapornya tidak menjadi data yatim.
-func hapusAbsensiSiswa(tx *sql.Tx, r *http.Request, idSiswa int64) error {
-	if _, err := tx.ExecContext(r.Context(), `DELETE FROM absensi_harian WHERE id_siswa = $1`, idSiswa); err != nil {
-		return err
-	}
-	_, err := tx.ExecContext(r.Context(), `DELETE FROM catatan_rapor WHERE id_siswa = $1`, idSiswa)
-	return err
+	writeJSON(w, http.StatusOK, M{"bulan": bulan, "ringkasan": sum, "data": list})
 }

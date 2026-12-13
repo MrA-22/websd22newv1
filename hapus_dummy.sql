@@ -1,5 +1,15 @@
 -- Menghapus SEMUA data dummy (guru NUPTK 99000..., siswa NISN 9000..., jadwal & nilainya, kelas 1B-4B dummy).
 BEGIN;
+-- Tabel tahap 1 (absensi & pengumuman) hanya dibersihkan bila sudah ada
+DO $$
+BEGIN
+  IF to_regclass('absensi_harian') IS NOT NULL THEN
+    DELETE FROM absensi_harian WHERE id_siswa IN (SELECT id_siswa FROM siswa WHERE nisn LIKE '9000%');
+  END IF;
+  IF to_regclass('pengumuman') IS NOT NULL THEN
+    DELETE FROM pengumuman WHERE dibuat_oleh = 'Data dummy';
+  END IF;
+END $$;
 DELETE FROM rekap_nilai WHERE id_siswa IN (SELECT id_siswa FROM siswa WHERE nisn LIKE '9000%');
 DELETE FROM jadwal WHERE guru_id IN (SELECT id_guru FROM guru WHERE nuptk LIKE '99000%');
 DELETE FROM siswa WHERE nisn LIKE '9000%';

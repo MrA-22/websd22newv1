@@ -1,89 +1,29 @@
 "use client"
 
 import { useState } from "react"
-import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar, HiOutlineClipboardCheck, HiOutlineDocumentDownload } from "react-icons/hi"
-import { getAbsensiSaya, getRaporSaya, getSiswaSaya } from "../lib/api"
+import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar, HiOutlineDocumentDownload, HiOutlineClipboardCheck } from "react-icons/hi"
+import { getAbsensiSaya, getIdentitas, getSiswaSaya } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { nilaiColor, tanggal } from "../lib/format"
-import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, Skeleton, useToast } from "../components/ui"
-
-const ABS = {
-  hadir: { label: "Hadir", color: "green" },
-  izin: { label: "Izin", color: "blue" },
-  sakit: { label: "Sakit", color: "amber" },
-  alfa: { label: "Alfa", color: "red" },
-}
-
-function bulanSekarang() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
-}
-
-function AbsensiCard() {
-  const [bulan, setBulan] = useState(bulanSekarang())
-  const { data, loading, error, refetch } = useQuery(`/absensi-saya?bulan=${bulan}`, () => getAbsensiSaya(bulan))
-  const b = data?.bulan_ini
-  const k = data?.keseluruhan
-  const catatan = (data?.catatan || []).filter((c) => c.status !== "hadir")
-
-  return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="font-bold text-slate-900">Kehadiran</h2>
-        <Input type="month" aria-label="Pilih bulan" value={bulan} max={bulanSekarang()} className="sm:w-44"
-          onChange={(e) => e.target.value && setBulan(e.target.value)} />
-      </div>
-      {error && !data ? (
-        <ErrorState error={error} onRetry={refetch} />
-      ) : loading && !data ? (
-        <div className="space-y-3 p-5"><Skeleton className="h-16" /><Skeleton className="h-10" /></div>
-      ) : !k?.total ? (
-        <EmptyState icon={HiOutlineClipboardCheck} title="Absensi belum tersedia" text="Kehadiran akan tampil setelah dicatat oleh wali kelas." />
-      ) : (
-        <div className="space-y-4 p-5">
-          <div className="grid grid-cols-4 gap-2 text-center">
-            {Object.keys(ABS).map((key) => (
-              <div key={key} className="rounded-xl bg-slate-50 px-2 py-3">
-                <p className="text-xl font-extrabold text-slate-900">{b?.[key] ?? 0}</p>
-                <p className="text-xs font-medium text-slate-500">{ABS[key].label}</p>
-              </div>
-            ))}
-          </div>
-          <p className="text-sm text-slate-600">
-            Bulan ini: {b?.total ? <span className="font-semibold text-slate-900">{b.persen_hadir}% hadir</span> : "belum ada catatan"}
-            {" · "}Keseluruhan: <span className="font-semibold text-slate-900">{k.persen_hadir}% hadir</span> dari {k.total} hari tercatat
-          </p>
-          {catatan.length > 0 && (
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
-              {catatan.slice(0, 10).map((c) => (
-                <li key={c.tanggal} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                  <span className="text-slate-700">{tanggal(c.tanggal)}{c.keterangan ? ` · ${c.keterangan}` : ""}</span>
-                  <Badge color={ABS[c.status]?.color || "slate"}>{ABS[c.status]?.label || c.status}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </Card>
-  )
-}
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from "../components/ui"
+import PengumumanList from "../components/PengumumanList"
 
 export default function OrangTua() {
   const { logout } = useAuth()
-  const toast = useToast()
-  const [unduh, setUnduh] = useState(false)
   // Hanya data anak sendiri (bukan seluruh siswa) → cepat & aman
   const { data, loading, error, refetch } = useQuery("/siswa-saya", getSiswaSaya)
+  const absensi = useQuery("/absensi-saya", () => getAbsensiSaya())
+  const toast = useToast()
+  const [unduh, setUnduh] = useState(false)
 
   const unduhRapor = async () => {
     setUnduh(true)
     try {
-      const [res, mod] = await Promise.all([getRaporSaya(), import("../lib/exportRapor")])
-      mod.exportRaporPDF([res.data], mod.namaFileRapor(res.data))
+      const [{ exportRaporPDF }, identitas] = await Promise.all([import("../lib/exportRapor"), getIdentitas()])
+      await exportRaporPDF({ data, absensi: absensi.data, identitas })
     } catch (err) {
-      toast.error(err.message || "Gagal membuat rapor")
+      toast.error("Rapor gagal dibuat: " + (err.message || "coba lagi"))
     } finally {
       setUnduh(false)
     }
@@ -103,10 +43,12 @@ export default function OrangTua() {
           <p className="text-sm text-slate-500">Pantau hasil belajar anak Anda</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <Button size="sm" icon={HiOutlineDocumentDownload} loading={unduh} onClick={unduhRapor}>Unduh Rapor</Button>
+          <Button variant="soft" size="sm" icon={HiOutlineDocumentDownload} onClick={unduhRapor} loading={unduh} disabled={!data || !data.nilai?.length}>Rapor PDF</Button>
           <Button variant="secondary" size="sm" icon={HiOutlineLogout} onClick={logout}>Keluar</Button>
         </div>
       </div>
+
+      <PengumumanList title="Pengumuman" limit={3} />
 
       <Card className="overflow-hidden p-0">
         {loading && !s ? (
@@ -155,7 +97,19 @@ export default function OrangTua() {
         </Card>
       </div>
 
-      <AbsensiCard />
+      <Card className="p-4 sm:p-5">
+        <h2 className="mb-3 flex items-center gap-2 font-bold text-slate-900"><HiOutlineClipboardCheck className="h-5 w-5 text-emerald-600" /> Kehadiran Bulan Ini</h2>
+        {absensi.loading && !absensi.data ? <Skeleton className="h-16" /> : (
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {[["hadir", "Hadir", "text-emerald-600"], ["izin", "Izin", "text-blue-600"], ["sakit", "Sakit", "text-amber-600"], ["alfa", "Alfa", "text-red-600"]].map(([k, l, c]) => (
+              <div key={k} className="rounded-xl bg-slate-50 py-3">
+                <p className={`text-2xl font-extrabold ${c}`}>{absensi.data?.ringkasan?.[k] ?? 0}</p>
+                <p className="text-xs font-medium text-slate-500">{l}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       <Card className="overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-bold text-slate-900">Nilai Mata Pelajaran</h2></div>
