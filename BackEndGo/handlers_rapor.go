@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,6 +15,31 @@ import (
 //   GET /api/rapor?kelas_id=      admin / wali kelas — rapor seluruh siswa satu kelas
 //   PUT /api/rapor/catatan        admin / wali kelas — simpan catatan wali kelas satu siswa
 //   GET /api/rapor-saya           orang tua — rapor anaknya sendiri
+
+func persen(part, total int) float64 {
+	if total <= 0 {
+		return 0
+	}
+	return math.Round((float64(part)/float64(total))*1000) / 10
+}
+
+func (a *App) kelasAbsensi(w http.ResponseWriter, r *http.Request, kelasID int64) bool {
+	if kelasID <= 0 {
+		fail(w, http.StatusBadRequest, "ID kelas tidak valid.")
+		return false
+	}
+	var exists int
+	err := a.db.QueryRowContext(r.Context(), `SELECT 1 FROM kelas WHERE id_kelas = $1`, kelasID).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		fail(w, http.StatusNotFound, "Kelas tidak ditemukan.")
+		return false
+	}
+	if err != nil {
+		serverError(w, err)
+		return false
+	}
+	return true
+}
 
 // identitasRapor mengambil identitas sekolah beserta tahun ajaran & semester yang sedang aktif.
 func (a *App) identitasRapor(ctx context.Context) (M, string, string, error) {
