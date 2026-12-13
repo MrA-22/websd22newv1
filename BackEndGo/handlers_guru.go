@@ -187,6 +187,7 @@ func (a *App) guruStore(w http.ResponseWriter, r *http.Request) {
 	a.cache.Flush("guru")
 
 	g, _ := a.scanGuru(a.db.QueryRowContext(r.Context(), `SELECT `+guruCols+` FROM guru WHERE id_guru = $1`, id))
+	a.catat(r, "tambah", "guru", f.Nama)
 	created(w, "Data guru berhasil ditambahkan", M{"data": g})
 }
 
@@ -275,6 +276,7 @@ func (a *App) guruUpdate(w http.ResponseWriter, r *http.Request) {
 	a.cache.Flush("guru", "identitas")
 
 	g, _ := a.scanGuru(a.db.QueryRowContext(r.Context(), `SELECT `+guruCols+` FROM guru WHERE id_guru = $1`, id))
+	a.catat(r, "ubah", "guru", f.Nama)
 	ok(w, "Data guru berhasil diperbarui", M{"data": g})
 }
 
@@ -321,6 +323,7 @@ func (a *App) guruDelete(w http.ResponseWriter, r *http.Request) {
 
 	a.deleteImage(folderGuru, g.FotoGuru)
 	a.cache.Flush("guru", "jadwal")
+	a.catat(r, "hapus", "guru", g.NamaGuru)
 	ok(w, "Data guru berhasil dihapus", nil)
 }
 
@@ -346,6 +349,7 @@ func (a *App) guruSetKepala(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cache.Flush("guru", "identitas")
+	a.catat(r, "ubah", "kepala sekolah", g.NamaGuru)
 	ok(w, "Kepala sekolah berhasil diubah", nil)
 }
 

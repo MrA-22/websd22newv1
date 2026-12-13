@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -271,6 +272,7 @@ func (a *App) identitasUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.cache.Flush("identitas", "guru")
+	a.catat(r, "ubah", "identitas sekolah", nama)
 	ok(w, "Identitas berhasil diperbarui", nil)
 }
 
@@ -334,6 +336,7 @@ func (a *App) latarUpdate(w http.ResponseWriter, r *http.Request) {
 
 	a.deleteImage(folderLatar, old)
 	a.cache.Flush("latar")
+	a.catat(r, "ubah", "gambar latar", "")
 	ok(w, "Latar berhasil diperbarui", nil)
 }
 
@@ -416,6 +419,7 @@ func (a *App) artikelStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cache.Flush("artikel")
+	a.catat(r, "tambah", "artikel", f.Judul)
 	created(w, "Artikel berhasil ditambahkan", M{"data": M{"id_artikel": id}})
 }
 
@@ -474,6 +478,7 @@ func (a *App) artikelUpdate(w http.ResponseWriter, r *http.Request) {
 		a.deleteImage(folderArtikel, oldFoto)
 	}
 	a.cache.Flush("artikel")
+	a.catat(r, "ubah", "artikel", f.Judul)
 	ok(w, "Artikel berhasil diperbarui", nil)
 }
 
@@ -495,5 +500,6 @@ func (a *App) artikelDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	a.deleteImage(folderArtikel, foto)
 	a.cache.Flush("artikel")
+	a.catat(r, "hapus", "artikel", "id "+strconv.FormatInt(id, 10))
 	ok(w, "Artikel berhasil dihapus", nil)
 }

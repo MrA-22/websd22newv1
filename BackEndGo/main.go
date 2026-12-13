@@ -120,6 +120,13 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("PUT /api/pengumuman/{id}", admin(a.pengumumanUpdate))
 	mux.HandleFunc("DELETE /api/pengumuman/{id}", admin(a.pengumumanDelete))
 
+	mux.HandleFunc("GET /api/bobot-nilai", adminGuru(a.bobotGet))
+	mux.HandleFunc("POST /api/bobot-nilai", admin(a.bobotSimpan))
+	mux.HandleFunc("POST /api/siswa/import", admin(a.siswaImport))
+	mux.HandleFunc("POST /api/kenaikan-kelas", admin(a.kenaikanKelas))
+	mux.HandleFunc("GET /api/kenaikan-kelas/riwayat", admin(a.kenaikanRiwayat))
+	mux.HandleFunc("GET /api/log-aktivitas", admin(a.logList))
+
 	mux.HandleFunc("GET /api/absensi", adminGuru(a.absensiGet))
 	mux.HandleFunc("POST /api/absensi", adminGuru(a.absensiSimpan))
 	mux.HandleFunc("GET /api/absensi/rekap", adminGuru(a.absensiRekap))
@@ -215,6 +222,25 @@ func (a *App) ensureSchema(ctx context.Context) {
 			UNIQUE (id_siswa, tanggal)
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_absensi_kelas_tanggal ON absensi_harian (id_kelas, tanggal)`,
+		// Tahap 2: komponen & bobot nilai, arsip nilai, log aktivitas
+		`ALTER TABLE rekap_nilai ADD COLUMN IF NOT EXISTS nilai_tugas INT`,
+		`ALTER TABLE rekap_nilai ADD COLUMN IF NOT EXISTS nilai_uts INT`,
+		`ALTER TABLE rekap_nilai ADD COLUMN IF NOT EXISTS nilai_uas INT`,
+		`CREATE TABLE IF NOT EXISTS pengaturan (kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS arsip_nilai (
+			id BIGSERIAL PRIMARY KEY,
+			id_siswa BIGINT, nama_siswa TEXT, nama_kelas TEXT, mapel TEXT, nilai INT,
+			tahun_ajaran TEXT, semester TEXT,
+			diarsipkan TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_arsip_siswa ON arsip_nilai (id_siswa)`,
+		`CREATE TABLE IF NOT EXISTS log_aktivitas (
+			id BIGSERIAL PRIMARY KEY,
+			waktu TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			peran TEXT NOT NULL DEFAULT '-', pengguna TEXT, aksi TEXT NOT NULL, objek TEXT, keterangan TEXT, ip TEXT
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_log_waktu ON log_aktivitas (waktu DESC)`,
+		`DELETE FROM log_aktivitas WHERE waktu < NOW() - INTERVAL '180 days'`,
 		`CREATE TABLE IF NOT EXISTS pengumuman (
 			id BIGSERIAL PRIMARY KEY,
 			judul TEXT NOT NULL,

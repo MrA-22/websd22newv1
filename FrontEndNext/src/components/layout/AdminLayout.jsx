@@ -8,7 +8,7 @@ import clsx from "clsx"
 import {
   HiOutlineBookOpen, HiOutlineCalendar, HiOutlineChartBar, HiOutlineHome, HiOutlineLogout,
   HiOutlineMenu, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineUserGroup, HiOutlineUsers, HiOutlineX,
-  HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone,
+  HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone, HiOutlineTrendingUp, HiOutlineShieldCheck,
 } from "react-icons/hi"
 import { useAuth } from "../../lib/auth"
 import { getIdentitas, getJumlahNotifikasi } from "../../lib/api"
@@ -21,7 +21,8 @@ const MENUS = {
       { to: "/adminhome", label: "Dashboard", icon: HiOutlineHome, match: ["/adminhome"] },
     ] },
     { section: "Data Sekolah", items: [
-      { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
+      { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa", "/importsiswa"] },
+      { to: "/kenaikankelas", label: "Kenaikan Kelas", icon: HiOutlineTrendingUp, match: ["/kenaikankelas"] },
       { to: "/gurupanel", label: "Data Guru", icon: HiOutlineUsers, match: ["/gurupanel", "/addguru", "/ubahguru"] },
       { to: "/jadwalpanel", label: "Jadwal Pelajaran", icon: HiOutlineCalendar, match: ["/jadwalpanel"] },
       { to: "/nilaipanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaipanel", "/addnilai"] },
@@ -35,6 +36,7 @@ const MENUS = {
     { section: "Keamanan", items: [
       { to: "/akun", label: "Auth", icon: HiOutlineKey, match: ["/akun"] },
       { to: "/notifikasi", label: "Notifikasi", icon: HiOutlineBell, match: ["/notifikasi"], badge: true },
+      { to: "/logaktivitas", label: "Log Aktivitas", icon: HiOutlineShieldCheck, match: ["/logaktivitas"] },
     ] },
   ],
   guru: [

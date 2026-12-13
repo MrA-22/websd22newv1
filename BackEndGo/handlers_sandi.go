@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
@@ -249,6 +250,7 @@ func (a *App) notifUbah(status, pesan string) http.HandlerFunc {
 			fail(w, http.StatusUnprocessableEntity, "Permintaan sudah diproses atau tidak ditemukan.")
 			return
 		}
+				a.catat(r, status, "permintaan ganti sandi", "id "+strconv.FormatInt(id, 10))
 		ok(w, pesan, nil)
 	}
 }

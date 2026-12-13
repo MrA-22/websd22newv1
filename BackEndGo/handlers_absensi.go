@@ -174,6 +174,7 @@ func (a *App) absensiSimpan(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	a.catat(r, "simpan", "absensi", in.Tanggal+" · kelas id "+strconv.FormatInt(in.KelasID, 10)+" · "+strconv.Itoa(n)+" siswa")
 	ok(w, "Absensi berhasil disimpan", M{"disimpan": n})
 }
 

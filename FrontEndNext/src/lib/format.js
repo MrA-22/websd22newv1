@@ -43,3 +43,13 @@ export function fieldErrors(err) {
   Object.entries(err?.errors || {}).forEach(([k, v]) => { out[k] = Array.isArray(v) ? v[0] : v })
   return out
 }
+
+/** Nilai akhir berbobot (sama dengan perhitungan di server). Komponen kosong diabaikan. */
+export function hitungAkhir(bobot, tugas, uts, uas) {
+  const ada = (v) => v !== "" && v != null && !Number.isNaN(Number(v))
+  const komp = [[tugas, bobot.tugas], [uts, bobot.uts], [uas, bobot.uas]].filter(([v]) => ada(v))
+  if (!komp.length) return null
+  const w = komp.reduce((s, [, b]) => s + b, 0)
+  if (w === 0) return Math.round(komp.reduce((s, [v]) => s + Number(v), 0) / komp.length)
+  return Math.round(komp.reduce((s, [v, b]) => s + Number(v) * b, 0) / w)
+}

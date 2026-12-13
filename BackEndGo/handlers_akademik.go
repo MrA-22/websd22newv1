@@ -98,6 +98,7 @@ func (a *App) kelasStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cache.Flush("kelas")
+	a.catat(r, "tambah", "kelas", nama)
 	created(w, "Kelas berhasil ditambahkan", M{"data": M{"id_kelas": id, "nama_kelas": nama}})
 }
 
@@ -156,6 +157,7 @@ func (a *App) kelasUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.cache.Flush("kelas")
+	a.catat(r, "ubah", "kelas", "id "+strconv.FormatInt(id, 10))
 	ok(w, "Kelas berhasil diperbarui", nil)
 }
 
@@ -217,6 +219,7 @@ func (a *App) mapelStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cache.Flush("mapel")
+	a.catat(r, "tambah", "mapel", nama)
 	created(w, "Mata pelajaran berhasil ditambahkan", M{"data": M{"id_mapel": id, "mapel": nama}})
 }
 
@@ -225,7 +228,8 @@ func (a *App) mapelStore(w http.ResponseWriter, r *http.Request) {
 // GET /api/nilai — ringan: 1 query dengan JOIN. Guru hanya menerima nilai kelas yang diampu.
 func (a *App) nilaiList(w http.ResponseWriter, r *http.Request) {
 	c := claimsOf(r)
-	q := `SELECT n.id, n.id_siswa, n.id_kelas, n.id_mapel, n.nilai, COALESCE(s.nama_siswa,''), COALESCE(k.nama_kelas,''), COALESCE(k.wali_kelas,''), COALESCE(m.mapel,'')
+	q := `SELECT n.id, n.id_siswa, n.id_kelas, n.id_mapel, n.nilai, COALESCE(s.nama_siswa,''), COALESCE(k.nama_kelas,''), COALESCE(k.wali_kelas,''), COALESCE(m.mapel,''),
+		n.nilai_tugas, n.nilai_uts, n.nilai_uas
 		FROM rekap_nilai n
 		LEFT JOIN siswa s ON s.id_siswa = n.id_siswa
 		LEFT JOIN kelas k ON k.id_kelas = n.id_kelas
@@ -270,11 +274,13 @@ func (a *App) nilaiList(w http.ResponseWriter, r *http.Request) {
 		var sidN, midN sql.NullInt64
 		_ = sid
 		_ = mid
-		if err := rows.Scan(&id, &sidN, &kid, &midN, &nilai, &sn, &kn, &kw, &mn); err != nil {
+		var nt, nu, na sql.NullInt64
+		if err := rows.Scan(&id, &sidN, &kid, &midN, &nilai, &sn, &kn, &kw, &mn, &nt, &nu, &na); err != nil {
 			serverError(w, err)
 			return
 		}
 		row := M{"id": id, "id_siswa": sidN.Int64, "id_kelas": kid.Int64, "id_mapel": midN.Int64, "nilai": nilai,
+			"tugas": nullableInt(nt), "uts": nullableInt(nu), "uas": nullableInt(na),
 			"siswa": M{"id_siswa": sidN.Int64, "nama_siswa": sn},
 			"kelas": M{"id_kelas": kid.Int64, "nama_kelas": kn, "wali_kelas": kw},
 			"mapel": M{"id_mapel": midN.Int64, "mapel": mn}}
@@ -306,12 +312,53 @@ func (a *App) kelasBolehDiakses(r *http.Request, kelasID int64) (bool, error) {
 	return containsID(ids, kelasID), nil
 }
 
+// angkaNilai: nil bila kosong; error bila bukan bilangan bulat 0..100.
+func angkaNilai(v any) (*int, string) {
+	switch x := v.(type) {
+	case nil:
+		return nil, ""
+	case float64:
+		n := int(x)
+		if float64(n) != x {
+			return nil, "Nilai harus berupa angka bulat."
+		}
+		if n < 0 || n > 100 {
+			return nil, "Nilai harus antara 0 sampai 100."
+		}
+		return &n, ""
+	case string:
+		t := strings.TrimSpace(x)
+		if t == "" {
+			return nil, ""
+		}
+		n, err := strconv.Atoi(t)
+		if err != nil {
+			return nil, "Nilai harus berupa angka bulat."
+		}
+		if n < 0 || n > 100 {
+			return nil, "Nilai harus antara 0 sampai 100."
+		}
+		return &n, ""
+	}
+	return nil, ""
+}
+
+func ptrAny(p *int) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
 func (a *App) nilaiStore(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IDSiswa   int64 `json:"id_siswa"`
 		NilaiList []struct {
 			IDMapel int64 `json:"id_mapel"`
 			Nilai   any   `json:"nilai"`
+			Tugas   any   `json:"tugas"`
+			UTS     any   `json:"uts"`
+			UAS     any   `json:"uas"`
 		} `json:"nilaiList"`
 	}
 	if err := decodeJSON(r, &in); err != nil {
@@ -343,6 +390,12 @@ func (a *App) nilaiStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	bobot, err := a.ambilBobot(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+
 	existing := map[int64]bool{}
 	rows, err := a.db.QueryContext(r.Context(), `SELECT id_mapel FROM rekap_nilai WHERE id_siswa = $1`, in.IDSiswa)
 	if err != nil {
@@ -358,71 +411,76 @@ func (a *App) nilaiStore(w http.ResponseWriter, r *http.Request) {
 	rows.Close()
 
 	type item struct {
-		mapel int64
-		nilai int
+		mapel            int64
+		akhir            int
+		tugas, uts, uas  *int
 	}
 	toInsert := []item{}
 	skipped := []M{}
 	seen := map[int64]bool{}
 
 	for _, it := range in.NilaiList {
-		if it.IDMapel <= 0 || it.Nilai == nil {
+		if it.IDMapel <= 0 {
 			continue
 		}
-		var n int
-		switch x := it.Nilai.(type) {
-		case float64:
-			n = int(x)
-			if float64(n) != x {
-				fail(w, http.StatusUnprocessableEntity, "Nilai harus berupa angka bulat.")
+		n, e1 := angkaNilai(it.Nilai)
+		t, e2 := angkaNilai(it.Tugas)
+		u, e3 := angkaNilai(it.UTS)
+		s2, e4 := angkaNilai(it.UAS)
+		for _, e := range []string{e1, e2, e3, e4} {
+			if e != "" {
+				fail(w, http.StatusUnprocessableEntity, e)
 				return
 			}
-		case string:
-			if strings.TrimSpace(x) == "" {
-				continue
-			}
-			p, perr := strconv.Atoi(strings.TrimSpace(x))
-			if perr != nil {
-				fail(w, http.StatusUnprocessableEntity, "Nilai harus berupa angka bulat.")
-				return
-			}
-			n = p
+		}
+		var akhir int
+		switch {
+		case t != nil || u != nil || s2 != nil:
+			akhir = hitungAkhir(bobot, t, u, s2) // nilai akhir dihitung dari komponen berbobot
+		case n != nil:
+			akhir = *n
 		default:
 			continue
-		}
-		if n < 0 || n > 100 {
-			fail(w, http.StatusUnprocessableEntity, "Nilai harus antara 0 sampai 100.")
-			return
 		}
 		if existing[it.IDMapel] || seen[it.IDMapel] {
 			skipped = append(skipped, M{"id_mapel": it.IDMapel, "message": "Sudah ada"})
 			continue
 		}
 		seen[it.IDMapel] = true
-		toInsert = append(toInsert, item{it.IDMapel, n})
+		toInsert = append(toInsert, item{mapel: it.IDMapel, akhir: akhir, tugas: t, uts: u, uas: s2})
 	}
 
 	if len(toInsert) > 0 {
-		// Satu query INSERT untuk semua mapel
 		var sb strings.Builder
-		sb.WriteString(`INSERT INTO rekap_nilai (id_siswa, id_kelas, id_mapel, nilai, created_at, updated_at) VALUES `)
-		args := make([]any, 0, len(toInsert)*4)
+		sb.WriteString(`INSERT INTO rekap_nilai (id_siswa, id_kelas, id_mapel, nilai, nilai_tugas, nilai_uts, nilai_uas, created_at, updated_at) VALUES `)
+		args := make([]any, 0, len(toInsert)*7)
 		for i, it := range toInsert {
 			if i > 0 {
 				sb.WriteString(",")
 			}
-			base := i * 4
-			sb.WriteString("($" + strconv.Itoa(base+1) + ",$" + strconv.Itoa(base+2) + ",$" + strconv.Itoa(base+3) + ",$" + strconv.Itoa(base+4) + ",NOW(),NOW())")
-			args = append(args, in.IDSiswa, kelasID.Int64, it.mapel, it.nilai)
+			b := i * 7
+			sb.WriteString("(")
+			for j := 1; j <= 7; j++ {
+				if j > 1 {
+					sb.WriteString(",")
+				}
+				sb.WriteString("$" + strconv.Itoa(b+j))
+			}
+			sb.WriteString(",NOW(),NOW())")
+			args = append(args, in.IDSiswa, kelasID.Int64, it.mapel, it.akhir, ptrAny(it.tugas), ptrAny(it.uts), ptrAny(it.uas))
 		}
 		if _, err := a.db.ExecContext(r.Context(), sb.String(), args...); err != nil {
 			serverError(w, err)
 			return
 		}
 	}
+	a.catat(r, "tambah", "nilai", "siswa id "+strconv.FormatInt(in.IDSiswa, 10)+", "+strconv.Itoa(len(toInsert))+" mapel")
 	ok(w, "Proses selesai", M{"saved": len(toInsert), "skipped": skipped})
 }
 
+// PUT /api/nilai/{id}
+//   {"rinci": true, "tugas": 80, "uts": 75, "uas": 90}  → nilai akhir dihitung dari bobot
+//   {"nilai": 85}                                       → nilai akhir langsung (komponen dikosongkan)
 func (a *App) nilaiUpdate(w http.ResponseWriter, r *http.Request) {
 	id, valid := pathID(r)
 	if !valid {
@@ -430,15 +488,50 @@ func (a *App) nilaiUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Nilai *int `json:"nilai"`
+		Nilai any  `json:"nilai"`
+		Tugas any  `json:"tugas"`
+		UTS   any  `json:"uts"`
+		UAS   any  `json:"uas"`
+		Rinci bool `json:"rinci"`
 	}
-	if err := decodeJSON(r, &in); err != nil || in.Nilai == nil {
-		fail(w, http.StatusUnprocessableEntity, "Nilai wajib diisi dengan angka bulat.")
+	if err := decodeJSON(r, &in); err != nil {
+		fail(w, http.StatusBadRequest, "Permintaan tidak valid.")
 		return
 	}
-	if *in.Nilai < 0 || *in.Nilai > 100 {
-		fail(w, http.StatusUnprocessableEntity, "Nilai harus antara 0 sampai 100.")
-		return
+
+	var akhir int
+	var tugas, uts, uas *int
+	if in.Rinci {
+		var e1, e2, e3 string
+		tugas, e1 = angkaNilai(in.Tugas)
+		uts, e2 = angkaNilai(in.UTS)
+		uas, e3 = angkaNilai(in.UAS)
+		for _, e := range []string{e1, e2, e3} {
+			if e != "" {
+				fail(w, http.StatusUnprocessableEntity, e)
+				return
+			}
+		}
+		if tugas == nil && uts == nil && uas == nil {
+			fail(w, http.StatusUnprocessableEntity, "Isi minimal satu komponen nilai (tugas, UTS, atau UAS).")
+			return
+		}
+		bobot, err := a.ambilBobot(r.Context())
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		akhir = hitungAkhir(bobot, tugas, uts, uas)
+	} else {
+		n, e := angkaNilai(in.Nilai)
+		if e != "" || n == nil {
+			if e == "" {
+				e = "Nilai wajib diisi dengan angka bulat."
+			}
+			fail(w, http.StatusUnprocessableEntity, e)
+			return
+		}
+		akhir = *n
 	}
 
 	var kelasID sql.NullInt64
@@ -460,11 +553,13 @@ func (a *App) nilaiUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "Anda tidak memiliki akses ke kelas ini.")
 		return
 	}
-	if _, err := a.db.ExecContext(r.Context(), `UPDATE rekap_nilai SET nilai = $1, updated_at = NOW() WHERE id = $2`, *in.Nilai, id); err != nil {
+	if _, err := a.db.ExecContext(r.Context(), `UPDATE rekap_nilai SET nilai = $1, nilai_tugas = $2, nilai_uts = $3, nilai_uas = $4, updated_at = NOW() WHERE id = $5`,
+		akhir, ptrAny(tugas), ptrAny(uts), ptrAny(uas), id); err != nil {
 		serverError(w, err)
 		return
 	}
-	ok(w, "Nilai berhasil diperbarui", nil)
+	a.catat(r, "ubah", "nilai", "id nilai "+strconv.FormatInt(id, 10)+" → "+strconv.Itoa(akhir))
+	ok(w, "Nilai berhasil diperbarui", M{"nilai": akhir, "tugas": ptrAny(tugas), "uts": ptrAny(uts), "uas": ptrAny(uas)})
 }
 
 func (a *App) nilaiDelete(w http.ResponseWriter, r *http.Request) {
@@ -482,6 +577,7 @@ func (a *App) nilaiDelete(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
 		return
 	}
+	a.catat(r, "hapus", "nilai", "id nilai "+strconv.FormatInt(id, 10))
 	ok(w, "Nilai berhasil dihapus", nil)
 }
 
@@ -497,6 +593,7 @@ func (a *App) nilaiResetKelas(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n, _ := res.RowsAffected()
+	a.catat(r, "hapus semua", "nilai", "kelas id "+strconv.FormatInt(id, 10))
 	ok(w, "Semua nilai kelas berhasil dihapus", M{"deleted": n})
 }
 
@@ -790,6 +887,7 @@ func (a *App) jadwalStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cache.Flush("jadwal")
+	a.catat(r, "tambah", "jadwal", namaGuru+" · "+in.Hari+" "+hhmm(mulai))
 	created(w, "Jadwal berhasil ditambahkan", M{"data": M{"id": id}})
 }
 
@@ -817,6 +915,7 @@ func (a *App) jadwalDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cache.Flush("jadwal")
+	a.catat(r, "hapus", "jadwal", "id "+strconv.FormatInt(id, 10))
 	ok(w, "Jadwal berhasil dihapus", nil)
 }
 
@@ -833,5 +932,6 @@ func (a *App) jadwalReset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cache.Flush("jadwal")
+	a.catat(r, "reset", "jadwal", "kelas id "+strconv.FormatInt(in.KelasID, 10))
 	ok(w, "Jadwal kelas berhasil direset", nil)
 }

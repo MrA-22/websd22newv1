@@ -122,7 +122,14 @@ export default function OrangTua() {
             {data.nilai.map((n) => (
               <li key={n.mata_pelajaran} className="px-5 py-3.5">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium text-slate-800">{n.mata_pelajaran}</span>
+                  <span className="min-w-0 text-sm font-medium text-slate-800">
+                    {n.mata_pelajaran}
+                    {(n.tugas != null || n.uts != null || n.uas != null) && (
+                      <span className="block text-xs font-normal text-slate-400">
+                        {[["Tugas", n.tugas], ["UTS", n.uts], ["UAS", n.uas]].filter(([, v]) => v != null).map(([l, v]) => `${l} ${v}`).join(" · ")}
+                      </span>
+                    )}
+                  </span>
                   <span className={`text-lg font-bold ${nilaiColor(n.nilai)}`}>{n.nilai}</span>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">

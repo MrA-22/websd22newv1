@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -90,6 +91,7 @@ func (a *App) akunAdminStore(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	a.catat(r, "tambah", "akun admin", u)
 	created(w, "Akun admin berhasil dibuat", M{"data": M{"id": id, "username": u}})
 }
 
@@ -168,6 +170,7 @@ func (a *App) akunAdminUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	a.catat(r, "ubah", "akun admin", newName)
 	ok(w, "Akun admin berhasil diperbarui", M{"data": M{"id": id, "username": newName}})
 }
 
@@ -199,6 +202,7 @@ func (a *App) akunAdminDelete(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
 		return
 	}
+	a.catat(r, "hapus", "akun admin", "id "+strconv.FormatInt(id, 10))
 	ok(w, "Akun admin berhasil dihapus", nil)
 }
 

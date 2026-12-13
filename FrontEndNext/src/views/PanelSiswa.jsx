@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { HiOutlinePencil, HiOutlinePlus, HiOutlineTrash, HiOutlineUserGroup } from "react-icons/hi"
+import { HiOutlinePencil, HiOutlinePlus, HiOutlineUpload, HiOutlineTrash, HiOutlineUserGroup } from "react-icons/hi"
 import { addKelas, deleteSiswa, getKelas, getSiswa } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery, usePagination } from "../lib/hooks"
@@ -97,6 +97,7 @@ export default function PanelSiswa() {
       <PageHeader title="Data Siswa" subtitle={isAdmin ? "Kelola data siswa dan kelas" : "Siswa di kelas yang Anda ajar — data yang Anda tambahkan juga tampil di admin"}
         actions={<>
           {isAdmin && <Button variant="secondary" size="sm" icon={HiOutlinePlus} onClick={() => setKelasOpen(true)}>Kelas</Button>}
+          {isAdmin && <Button to="/importsiswa" variant="secondary" size="sm" icon={HiOutlineUpload}>Import</Button>}
           <Button to="/addsiswa" size="sm" icon={HiOutlinePlus}>Tambah Siswa</Button>
         </>} />
 

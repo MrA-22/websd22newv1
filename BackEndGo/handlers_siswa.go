@@ -335,6 +335,7 @@ func (a *App) siswaStore(w http.ResponseWriter, r *http.Request) {
 	a.cache.Flush("siswa")
 
 	s, _ := a.scanSiswa(a.db.QueryRowContext(r.Context(), siswaSelect+` WHERE s.id_siswa = $1`, id))
+	a.catat(r, "tambah", "siswa", f.Nama)
 	created(w, "Data siswa berhasil ditambahkan", M{"data": s})
 }
 
@@ -435,6 +436,7 @@ func (a *App) siswaUpdate(w http.ResponseWriter, r *http.Request) {
 	a.cache.Flush("siswa")
 
 	s, _ := a.scanSiswa(a.db.QueryRowContext(r.Context(), siswaSelect+` WHERE s.id_siswa = $1`, id))
+	a.catat(r, "ubah", "siswa", f.Nama)
 	ok(w, "Data siswa berhasil diperbarui", M{"data": s})
 }
 
@@ -476,6 +478,7 @@ func (a *App) siswaDelete(w http.ResponseWriter, r *http.Request) {
 
 	a.deleteImage(folderSiswa, foto)
 	a.cache.Flush("siswa")
+	a.catat(r, "hapus", "siswa", "id "+strconv.FormatInt(id, 10))
 	ok(w, "Data siswa berhasil dihapus", nil)
 }
 
@@ -491,7 +494,7 @@ func (a *App) siswaSaya(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := a.db.QueryContext(r.Context(), `SELECT m.mapel, n.nilai FROM rekap_nilai n JOIN mapel m ON m.id_mapel = n.id_mapel
+	rows, err := a.db.QueryContext(r.Context(), `SELECT m.mapel, n.nilai, n.nilai_tugas, n.nilai_uts, n.nilai_uas FROM rekap_nilai n JOIN mapel m ON m.id_mapel = n.id_mapel
 		WHERE n.id_siswa = $1 ORDER BY m.mapel`, c.ID)
 	if err != nil {
 		serverError(w, err)
@@ -502,15 +505,20 @@ func (a *App) siswaSaya(w http.ResponseWriter, r *http.Request) {
 	type nilaiItem struct {
 		Mapel string `json:"mata_pelajaran"`
 		Nilai int    `json:"nilai"`
+		Tugas any    `json:"tugas"`
+		UTS   any    `json:"uts"`
+		UAS   any    `json:"uas"`
 	}
 	list := []nilaiItem{}
 	sum := 0
 	for rows.Next() {
 		var it nilaiItem
-		if err := rows.Scan(&it.Mapel, &it.Nilai); err != nil {
+		var nt, nu, na sql.NullInt64
+		if err := rows.Scan(&it.Mapel, &it.Nilai, &nt, &nu, &na); err != nil {
 			serverError(w, err)
 			return
 		}
+		it.Tugas, it.UTS, it.UAS = nullableInt(nt), nullableInt(nu), nullableInt(na)
 		sum += it.Nilai
 		list = append(list, it)
 	}

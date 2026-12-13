@@ -51,11 +51,17 @@ export async function exportRaporPDF({ data, absensi, identitas }) {
     pdf.text(`: ${v}`, 45, 50 + i * 6)
   })
 
+  const rinci = data.nilai.some((n) => n.tugas != null || n.uts != null || n.uas != null)
+  const v = (x) => (x == null ? "-" : x)
   autoTable(pdf, {
     startY: 50 + info.length * 6 + 4,
-    head: [["No", "Mata Pelajaran", "Nilai", "Predikat"]],
-    body: data.nilai.map((n, i) => [i + 1, n.mata_pelajaran, n.nilai, predikat(n.nilai)]),
-    foot: [["", "Rata-rata", data.rata_rata ?? "-", data.rata_rata != null ? predikat(data.rata_rata) : "-"]],
+    head: [rinci ? ["No", "Mata Pelajaran", "Tugas", "UTS", "UAS", "Nilai Akhir", "Predikat"] : ["No", "Mata Pelajaran", "Nilai", "Predikat"]],
+    body: data.nilai.map((n, i) => (rinci
+      ? [i + 1, n.mata_pelajaran, v(n.tugas), v(n.uts), v(n.uas), n.nilai, predikat(n.nilai)]
+      : [i + 1, n.mata_pelajaran, n.nilai, predikat(n.nilai)])),
+    foot: [rinci
+      ? ["", "Rata-rata", "", "", "", data.rata_rata ?? "-", data.rata_rata != null ? predikat(data.rata_rata) : "-"]
+      : ["", "Rata-rata", data.rata_rata ?? "-", data.rata_rata != null ? predikat(data.rata_rata) : "-"]],
     styles: { fontSize: 10, halign: "center", valign: "middle" },
     columnStyles: { 1: { halign: "left" } },
     headStyles: { fillColor: [37, 99, 235], textColor: 255 },

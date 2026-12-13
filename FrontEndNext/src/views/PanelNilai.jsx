@@ -37,9 +37,9 @@ export default function PanelNilai() {
     const map = new Map()
     for (const n of nilai.data || []) {
       if (!n.siswa) continue
-      if (!map.has(n.id_siswa)) map.set(n.id_siswa, { id: n.id_siswa, nama: n.siswa.nama_siswa, kelas_id: n.id_kelas, nilai: {}, ids: {} })
+      if (!map.has(n.id_siswa)) map.set(n.id_siswa, { id: n.id_siswa, nama: n.siswa.nama_siswa, kelas_id: n.id_kelas, nilai: {}, ids: {}, rinci: {} })
       const s = map.get(n.id_siswa)
-      if (n.mapel) { s.nilai[n.mapel.mapel] = Number(n.nilai); s.ids[n.mapel.mapel] = n.id }
+      if (n.mapel) { s.nilai[n.mapel.mapel] = Number(n.nilai); s.ids[n.mapel.mapel] = n.id; s.rinci[n.mapel.mapel] = { tugas: n.tugas, uts: n.uts, uas: n.uas } }
     }
     return [...map.values()].map((s) => {
       const vals = Object.values(s.nilai)
@@ -65,7 +65,7 @@ export default function PanelNilai() {
 
   const openEdit = (k) => {
     const first = students.find((s) => String(s.kelas_id) === String(k.id_kelas))
-    setEdit({ kelas: k, siswaId: first ? String(first.id) : "", mapel: "", value: "" })
+    setEdit({ kelas: k, siswaId: first ? String(first.id) : "", mapel: "", value: "", tugas: "", uts: "", uas: "" })
   }
 
   const editStudent = edit && students.find((s) => String(s.id) === edit.siswaId)
@@ -73,12 +73,20 @@ export default function PanelNilai() {
   const saveEdit = async () => {
     const id = editStudent?.ids[edit.mapel]
     if (!id) return toast.error("Pilih siswa dan mata pelajaran")
-    const v = Number(edit.value)
-    if (edit.value === "" || !Number.isInteger(v) || v < 0 || v > 100) return toast.error("Nilai harus bilangan 0–100")
+    const komponen = ["tugas", "uts", "uas"].some((k) => edit[k] !== "")
+    const cek = (v) => v === "" || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100)
+    let payload
+    if (komponen) {
+      if (!["tugas", "uts", "uas"].every((k) => cek(edit[k]))) return toast.error("Nilai harus bilangan 0–100")
+      payload = { rinci: true, tugas: edit.tugas, uts: edit.uts, uas: edit.uas }
+    } else {
+      if (edit.value === "" || !cek(edit.value)) return toast.error("Nilai harus bilangan 0–100")
+      payload = { nilai: Number(edit.value) }
+    }
     setBusy(true)
     try {
-      await updateNilai(id, v)
-      nilai.setData((d) => d.map((n) => (n.id === id ? { ...n, nilai: v } : n)))
+      const res = await updateNilai(id, payload)
+      nilai.setData((d) => d.map((n) => (n.id === id ? { ...n, nilai: res.nilai, tugas: res.tugas, uts: res.uts, uas: res.uas } : n)))
       toast.success("Nilai diperbarui")
       setEdit(null)
     } catch (err) { toast.error(err.message) } finally { setBusy(false) }
@@ -168,15 +176,25 @@ export default function PanelNilai() {
         footer={<><Button variant="secondary" onClick={() => setEdit(null)}>Batal</Button><Button onClick={saveEdit} loading={busy}>Simpan</Button></>}>
         {edit && (
           <div className="space-y-4">
-            <Select label="Siswa" value={edit.siswaId} onChange={(e) => setEdit({ ...edit, siswaId: e.target.value, mapel: "", value: "" })}>
+            <Select label="Siswa" value={edit.siswaId} onChange={(e) => setEdit({ ...edit, siswaId: e.target.value, mapel: "", value: "", tugas: "", uts: "", uas: "" })}>
               {students.filter((s) => String(s.kelas_id) === String(edit.kelas.id_kelas)).map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
             </Select>
             <Select label="Mata pelajaran" value={edit.mapel}
-              onChange={(e) => setEdit({ ...edit, mapel: e.target.value, value: String(editStudent?.nilai[e.target.value] ?? "") })}>
+              onChange={(e) => {
+                const r = editStudent?.rinci?.[e.target.value] || {}
+                setEdit({ ...edit, mapel: e.target.value, value: String(editStudent?.nilai[e.target.value] ?? ""), tugas: r.tugas == null ? "" : String(r.tugas), uts: r.uts == null ? "" : String(r.uts), uas: r.uas == null ? "" : String(r.uas) })
+              }}>
               <option value="">Pilih mata pelajaran</option>
               {Object.keys(editStudent?.nilai || {}).map((m) => <option key={m} value={m}>{m}</option>)}
             </Select>
-            <Input label="Nilai (0–100)" type="number" inputMode="numeric" min="0" max="100" value={edit.value} onChange={(e) => setEdit({ ...edit, value: e.target.value })} />
+            <div className="grid grid-cols-3 gap-2">
+              {[["tugas", "Tugas"], ["uts", "UTS"], ["uas", "UAS"]].map(([k, l]) => (
+                <Input key={k} label={l} type="number" inputMode="numeric" min="0" max="100" value={edit[k]} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} />
+              ))}
+            </div>
+            <Input label="Nilai akhir (0–100)" type="number" inputMode="numeric" min="0" max="100" value={edit.value} disabled={["tugas", "uts", "uas"].some((k) => edit[k] !== "")}
+              hint="Bila salah satu komponen diisi, nilai akhir dihitung otomatis berdasarkan bobot. Kosongkan komponen untuk mengisi nilai akhir langsung."
+              onChange={(e) => setEdit({ ...edit, value: e.target.value })} />
           </div>
         )}
       </Modal>

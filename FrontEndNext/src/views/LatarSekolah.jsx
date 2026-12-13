@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { getGuru, getIdentitas, getLatar, updateIdentitas, updateLatar } from "../lib/api"
 import { useQuery } from "../lib/hooks"
 import { fieldErrors } from "../lib/format"
+import BobotCard from "../components/BobotCard"
 import { Button, Card, FileDrop, Input, PageHeader, Select, Skeleton, Textarea, useToast } from "../components/ui"
 
 export default function LatarSekolah() {
@@ -97,6 +98,7 @@ export default function LatarSekolah() {
           <Button onClick={saveLatar} loading={savingFoto} disabled={!foto} className="w-full">Simpan Gambar</Button>
         </Card>
       </div>
+      <BobotCard />
     </>
   )
 }

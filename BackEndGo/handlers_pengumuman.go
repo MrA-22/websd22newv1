@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"database/sql"
 	"net/http"
 	"strings"
@@ -108,6 +109,7 @@ func (a *App) pengumumanStore(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	a.catat(r, "tambah", "pengumuman", in.Judul)
 	created(w, "Pengumuman berhasil dibuat", M{"data": M{"id": id}})
 }
 
@@ -136,6 +138,7 @@ func (a *App) pengumumanUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
 		return
 	}
+	a.catat(r, "ubah", "pengumuman", in.Judul)
 	ok(w, "Pengumuman berhasil diperbarui", nil)
 }
 
@@ -154,6 +157,7 @@ func (a *App) pengumumanDelete(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
 		return
 	}
+	a.catat(r, "hapus", "pengumuman", "id "+strconv.FormatInt(id, 10))
 	ok(w, "Pengumuman berhasil dihapus", nil)
 }
 

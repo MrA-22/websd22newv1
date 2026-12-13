@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { addNilai, getKelas, getMapel, getSiswa } from "../lib/api"
+import { addNilai, getBobot, getKelas, getMapel, getSiswa } from "../lib/api"
+import { hitungAkhir } from "../lib/format"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, useToast } from "../components/ui"
@@ -21,6 +22,9 @@ export default function TambahNilai() {
   const [kelasId, setKelasId] = useState("")
   const [siswaId, setSiswaId] = useState("")
   const [nilai, setNilai] = useState({})
+  const [mode, setMode] = useState("langsung") // langsung | rinci (Tugas/UTS/UAS berbobot)
+  const [rinci, setRinci] = useState({})
+  const bobot = useQuery("/bobot-nilai", getBobot).data || { tugas: 30, uts: 30, uas: 40 }
   const [saving, setSaving] = useState(false)
 
   const kelasList = kelas.data || []
@@ -35,15 +39,18 @@ export default function TambahNilai() {
   const submit = async (e) => {
     e.preventDefault()
     if (!chosen) return toast.error("Pilih siswa dulu")
-    const list = (mapel.data || []).map((m) => ({ id_mapel: m.id_mapel, nilai: nilai[m.id_mapel] ?? "" })).filter((n) => n.nilai !== "")
+    const list = mode === "rinci"
+      ? (mapel.data || []).map((m) => ({ id_mapel: m.id_mapel, ...(rinci[m.id_mapel] || {}) })).filter((n) => ["tugas", "uts", "uas"].some((k) => n[k] !== undefined && n[k] !== ""))
+      : (mapel.data || []).map((m) => ({ id_mapel: m.id_mapel, nilai: nilai[m.id_mapel] ?? "" })).filter((n) => n.nilai !== "")
     if (!list.length) return toast.error("Isi minimal satu nilai")
-    if (list.some((n) => Number(n.nilai) < 0 || Number(n.nilai) > 100)) return toast.error("Nilai harus antara 0 sampai 100")
+    if (list.some((n) => ["nilai", "tugas", "uts", "uas"].some((k) => n[k] !== undefined && n[k] !== "" && (Number(n[k]) < 0 || Number(n[k]) > 100)))) return toast.error("Nilai harus antara 0 sampai 100")
 
     setSaving(true)
     try {
       const res = await addNilai({ id_siswa: chosen.id_siswa, id_kelas: chosen.id_kelas, nilaiList: list })
       toast.success(`${res.saved} nilai tersimpan${res.skipped?.length ? `, ${res.skipped.length} sudah ada` : ""}`)
       setNilai({})
+      setRinci({})
       setSiswaId("")
       siswa.refetch()
     } catch (err) {
@@ -83,13 +90,52 @@ export default function TambahNilai() {
             </div>
 
             {chosen && (
-              <fieldset className="grid gap-4 sm:grid-cols-2">
-                <legend className="mb-2 text-sm font-semibold text-slate-700">Nilai {chosen.nama_siswa}</legend>
-                {(mapel.data || []).map((m) => (
-                  <Input key={m.id_mapel} label={m.mapel} type="number" inputMode="numeric" min="0" max="100" placeholder="0 – 100"
-                    value={nilai[m.id_mapel] ?? ""} onChange={(e) => setNilai({ ...nilai, [m.id_mapel]: e.target.value.replace(/\D/g, "").slice(0, 3) })} />
-                ))}
-              </fieldset>
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-slate-700">Nilai {chosen.nama_siswa}</p>
+                  <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                    {[["langsung", "Nilai akhir"], ["rinci", "Tugas / UTS / UAS"]].map(([k, l]) => (
+                      <button key={k} type="button" onClick={() => setMode(k)}
+                        className={`rounded-lg px-3 py-1.5 transition ${mode === k ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+
+                {mode === "langsung" ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {(mapel.data || []).map((m) => (
+                      <Input key={m.id_mapel} label={m.mapel} type="number" inputMode="numeric" min="0" max="100" placeholder="0 – 100"
+                        value={nilai[m.id_mapel] ?? ""} onChange={(e) => setNilai({ ...nilai, [m.id_mapel]: e.target.value.replace(/\D/g, "").slice(0, 3) })} />
+                    ))}
+                  </div>
+                ) : (
+                  <>
+                    <p className="rounded-xl bg-blue-50 px-3 py-2 text-xs text-slate-600">
+                      Nilai akhir dihitung otomatis: Tugas {bobot.tugas}% · UTS {bobot.uts}% · UAS {bobot.uas}%. Komponen yang dikosongkan diabaikan.
+                    </p>
+                    <div className="space-y-3">
+                      {(mapel.data || []).map((m) => {
+                        const r = rinci[m.id_mapel] || {}
+                        const akhir = hitungAkhir(bobot, r.tugas, r.uts, r.uas)
+                        const ubah = (k) => (e) => setRinci({ ...rinci, [m.id_mapel]: { ...r, [k]: e.target.value.replace(/\D/g, "").slice(0, 3) } })
+                        return (
+                          <div key={m.id_mapel} className="rounded-2xl border border-slate-200 p-3">
+                            <div className="mb-2 flex items-center justify-between">
+                              <p className="text-sm font-semibold text-slate-800">{m.mapel}</p>
+                              <span className="text-xs font-bold text-blue-700">Akhir: {akhir ?? "-"}</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                              {[["tugas", "Tugas"], ["uts", "UTS"], ["uas", "UAS"]].map(([k, l]) => (
+                                <input key={k} className="input" inputMode="numeric" placeholder={l} aria-label={`${l} ${m.mapel}`} value={r[k] ?? ""} onChange={ubah(k)} />
+                              ))}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
             )}
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

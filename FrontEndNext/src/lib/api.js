@@ -51,7 +51,7 @@ export const getMapel = () => get("/mapel", { ttl: 60000 })
 export const addMapel = (data) => post("/mapel", data).then(afterWrite("/mapel", "/dashboard"))
 export const getNilai = () => get("/nilai", { ttl: 15000 })
 export const addNilai = (data) => post("/nilai", data).then(afterWrite("/nilai", "/siswa", "/rekap"))
-export const updateNilai = (id, nilai) => put(`/nilai/${id}`, { nilai }).then(afterWrite("/nilai", "/rekap"))
+export const updateNilai = (id, payload) => put(`/nilai/${id}`, typeof payload === "object" ? payload : { nilai: payload }).then(afterWrite("/nilai", "/rekap"))
 export const resetNilaiKelas = (idKelas) => del(`/nilai/kelas/${idKelas}`).then(afterWrite("/nilai", "/siswa", "/rekap"))
 export const getJadwal = () => get("/jadwal", { ttl: 30000 })
 export const addJadwal = (data) => post("/jadwal", data).then(afterWrite("/jadwal"))
@@ -76,6 +76,10 @@ export const simpanAbsensi = (data) => post("/absensi", data).then(afterWrite("/
 export const getRekapAbsensi = (kelas_id, bulan) => get("/absensi/rekap", { query: { kelas_id, bulan }, ttl: 0, force: true })
 export const getAbsensiSaya = (bulan) => get("/absensi-saya", { query: bulan ? { bulan } : undefined, ttl: 30000 })
 
-// ===== RAPOR =====
-export const getRaporKelas = (params = {}) => get("/rapor", { query: params, ttl: 0, force: true })
-export const saveCatatanRapor = (data) => post("/rapor/catatan", data).then(afterWrite("/rapor", "/nilai", "/rekap"))
+// ===== TAHAP 2 =====
+export const getBobot = () => get("/bobot-nilai", { ttl: 30000 })
+export const simpanBobot = (data) => post("/bobot-nilai", data).then(afterWrite("/bobot-nilai"))
+export const importSiswa = (rows, dry_run) => post("/siswa/import", { rows, dry_run }).then((r) => { if (!dry_run) invalidate("/siswa", "/kelas", "/beranda", "/dashboard"); return r })
+export const kenaikanKelas = (data) => post("/kenaikan-kelas", data).then(afterWrite("/siswa", "/kelas", "/nilai", "/beranda", "/dashboard", "/rekap"))
+export const getRiwayatKenaikan = () => get("/kenaikan-kelas/riwayat", { ttl: 0, force: true })
+export const getLogAktivitas = (query) => get("/log-aktivitas", { query, ttl: 0, force: true })

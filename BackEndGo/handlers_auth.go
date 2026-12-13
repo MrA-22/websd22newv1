@@ -46,8 +46,9 @@ func (a *App) issue(role string, id int64, name string) (string, int) {
 	return tok, int(ttl.Seconds())
 }
 
-func (a *App) loginOK(w http.ResponseWriter, role string, id int64, name string, data any) {
+func (a *App) loginOK(w http.ResponseWriter, r *http.Request, role string, id int64, name string, data any) {
 	tok, ttl := a.issue(role, id, name)
+	a.catatSebagai(role, name, r, "login", "akun", "")
 	writeJSON(w, http.StatusOK, M{"status": "success", "role": role, "token": tok, "expires_in": ttl, "data": data})
 }
 
@@ -98,7 +99,7 @@ func (a *App) loginStaff(w http.ResponseWriter, r *http.Request, username, passw
 			}
 		}
 		if match {
-			a.loginOK(w, "admin", id, uname, M{"id": id, "username": uname})
+			a.loginOK(w, r, "admin", id, uname, M{"id": id, "username": uname})
 			return
 		}
 	} else if err != sql.ErrNoRows {
@@ -146,10 +147,11 @@ func (a *App) loginStaff(w http.ResponseWriter, r *http.Request, username, passw
 			serverError(w, gerr)
 			return
 		}
-		a.loginOK(w, "guru", g.IDGuru, g.NamaGuru, g)
+		a.loginOK(w, r, "guru", g.IDGuru, g.NamaGuru, g)
 		return
 	}
 
+	a.catatSebagai("-", username, r, "login gagal", "akun", "")
 	fail(w, http.StatusUnauthorized, "Username atau password salah.")
 }
 
@@ -180,7 +182,7 @@ func (a *App) loginOrangTua(w http.ResponseWriter, r *http.Request, nisn, passwo
 		fail(w, http.StatusUnauthorized, "NISN atau sandi salah.")
 		return
 	}
-	a.loginOK(w, "siswa", s.IDSiswa, s.NamaSiswa, s)
+	a.loginOK(w, r, "siswa", s.IDSiswa, s.NamaSiswa, s)
 }
 
 func (a *App) me(w http.ResponseWriter, r *http.Request) {
