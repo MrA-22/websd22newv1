@@ -6,245 +6,147 @@ import { HiOutlinePencil, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi"
 import { addFasilitas, addPrestasi, deleteFasilitas, deletePrestasi, getProfil, simpanProfilTeks, updateFasilitas, updatePrestasi } from "../lib/api"
 import { useQuery } from "../lib/hooks"
 import { fieldErrors } from "../lib/format"
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, FileDrop, Input, Modal, PageHeader, Select, Skeleton, Textarea, useToast } from "../components/ui"
-
-const TINGKAT = ["Sekolah", "Kecamatan", "Kabupaten/Kota", "Provinsi", "Nasional", "Internasional"]
-const TABS = [["teks", "Visi, Misi & Sejarah"], ["prestasi", "Prestasi"], ["fasilitas", "Fasilitas"]]
-
-function TabTeks({ data, refetch }) {
-  const toast = useToast()
-  const [f, setF] = useState({ visi: "", misi: "", sejarah: "" })
-  const [terisi, setTerisi] = useState(false)
-  const [errors, setErrors] = useState({})
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    if (data && !terisi) {
-      setF({ visi: data.visi || "", misi: data.misi || "", sejarah: data.sejarah || "" })
-      setTerisi(true)
-    }
-  }, [data, terisi])
-
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
-  const simpan = async () => {
-    setSaving(true)
-    setErrors({})
-    try {
-      await simpanProfilTeks(f)
-      toast.success("Profil disimpan")
-      refetch()
-    } catch (err) {
-      setErrors(fieldErrors(err))
-      toast.error(err.message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Card className="space-y-4 p-5">
-      <Textarea label="Visi" rows={3} value={f.visi} onChange={set("visi")} error={errors.visi} maxLength={1000} />
-      <Textarea label="Misi" rows={6} value={f.misi} onChange={set("misi")} error={errors.misi} maxLength={3000}
-        hint="Satu poin per baris. Penomoran dibuat otomatis di halaman profil." />
-      <Textarea label="Sejarah singkat" rows={6} value={f.sejarah} onChange={set("sejarah")} error={errors.sejarah} maxLength={5000} />
-      <Button onClick={simpan} loading={saving}>Simpan</Button>
-    </Card>
-  )
-}
-
-function TabPrestasi({ data, refetch }) {
-  const toast = useToast()
-  const [form, setForm] = useState(null)
-  const [errors, setErrors] = useState({})
-  const [saving, setSaving] = useState(false)
-  const [hapus, setHapus] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
-
-  const buka = (p) => {
-    setErrors({})
-    setForm(p
-      ? { id: p.id, judul: p.judul, tingkat: p.tingkat, tahun: String(p.tahun), peraih: p.peraih || "", deskripsi: p.deskripsi || "" }
-      : { judul: "", tingkat: "Sekolah", tahun: String(new Date().getFullYear()), peraih: "", deskripsi: "" })
-  }
-  const simpan = async () => {
-    setSaving(true)
-    setErrors({})
-    try {
-      const body = { judul: form.judul, tingkat: form.tingkat, tahun: Number(form.tahun), peraih: form.peraih, deskripsi: form.deskripsi }
-      await (form.id ? updatePrestasi(form.id, body) : addPrestasi(body))
-      toast.success("Prestasi disimpan")
-      setForm(null)
-      refetch()
-    } catch (err) {
-      setErrors(fieldErrors(err))
-      toast.error(err.message)
-    } finally {
-      setSaving(false)
-    }
-  }
-  const hapusItem = async () => {
-    setBusy(true)
-    try {
-      await deletePrestasi(hapus.id)
-      toast.success("Prestasi dihapus")
-      setHapus(null)
-      refetch()
-    } catch (err) { toast.error(err.message) } finally { setBusy(false) }
-  }
-
-  const list = data?.prestasi || []
-  return (
-    <>
-      <div className="mb-3 flex justify-end"><Button size="sm" icon={HiOutlinePlus} onClick={() => buka(null)}>Tambah Prestasi</Button></div>
-      {list.length === 0 ? <Card><EmptyState title="Belum ada prestasi" /></Card> : (
-        <ul className="space-y-3">
-          {list.map((p) => (
-            <li key={p.id}>
-              <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-slate-900">{p.judul}</span>
-                    <Badge color="blue">{p.tingkat}</Badge>
-                    <span className="text-xs text-slate-400">{p.tahun}</span>
-                  </div>
-                  {p.peraih && <p className="text-sm text-slate-600">{p.peraih}</p>}
-                </div>
-                <div className="flex shrink-0 gap-2">
-                  <Button size="sm" variant="soft" icon={HiOutlinePencil} onClick={() => buka(p)}>Edit</Button>
-                  <Button size="sm" variant="danger" icon={HiOutlineTrash} onClick={() => setHapus(p)}>Hapus</Button>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <Modal open={!!form} onClose={() => !saving && setForm(null)} title={form?.id ? "Ubah Prestasi" : "Tambah Prestasi"}
-        footer={<><Button variant="secondary" onClick={() => setForm(null)} disabled={saving}>Batal</Button><Button onClick={simpan} loading={saving}>Simpan</Button></>}>
-        {form && (
-          <div className="space-y-4">
-            <Input label="Nama prestasi" required value={form.judul} onChange={set("judul")} error={errors.judul} maxLength={200} placeholder="Juara 1 Lomba Cerdas Cermat" />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Select label="Tingkat" value={form.tingkat} onChange={set("tingkat")} error={errors.tingkat}>
-                {TINGKAT.map((t) => <option key={t} value={t}>{t}</option>)}
-              </Select>
-              <Input label="Tahun" type="number" required value={form.tahun} onChange={set("tahun")} error={errors.tahun} min={1980} />
-            </div>
-            <Input label="Peraih (opsional)" value={form.peraih} onChange={set("peraih")} error={errors.peraih} maxLength={150} placeholder="Nama siswa / tim" />
-            <Textarea label="Keterangan (opsional)" rows={3} value={form.deskripsi} onChange={set("deskripsi")} error={errors.deskripsi} maxLength={1000} />
-          </div>
-        )}
-      </Modal>
-      <ConfirmDialog open={!!hapus} onClose={() => setHapus(null)} onConfirm={hapusItem} loading={busy}
-        title="Hapus prestasi?" message={<><b>{hapus?.judul}</b> akan dihapus permanen.</>} />
-    </>
-  )
-}
-
-function TabFasilitas({ data, refetch }) {
-  const toast = useToast()
-  const [form, setForm] = useState(null)
-  const [foto, setFoto] = useState(null)
-  const [errors, setErrors] = useState({})
-  const [saving, setSaving] = useState(false)
-  const [hapus, setHapus] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
-
-  const buka = (x) => {
-    setErrors({})
-    setFoto(null)
-    setForm(x ? { id: x.id, nama: x.nama, deskripsi: x.deskripsi || "", fotoUrl: x.foto_url } : { nama: "", deskripsi: "", fotoUrl: "" })
-  }
-  const simpan = async () => {
-    setSaving(true)
-    setErrors({})
-    try {
-      const fd = new FormData()
-      fd.append("nama", form.nama)
-      fd.append("deskripsi", form.deskripsi)
-      if (foto) fd.append("foto", foto)
-      await (form.id ? updateFasilitas(form.id, fd) : addFasilitas(fd))
-      toast.success("Fasilitas disimpan")
-      setForm(null)
-      refetch()
-    } catch (err) {
-      setErrors(fieldErrors(err))
-      toast.error(err.message)
-    } finally {
-      setSaving(false)
-    }
-  }
-  const hapusItem = async () => {
-    setBusy(true)
-    try {
-      await deleteFasilitas(hapus.id)
-      toast.success("Fasilitas dihapus")
-      setHapus(null)
-      refetch()
-    } catch (err) { toast.error(err.message) } finally { setBusy(false) }
-  }
-
-  const list = data?.fasilitas || []
-  return (
-    <>
-      <div className="mb-3 flex justify-end"><Button size="sm" icon={HiOutlinePlus} onClick={() => buka(null)}>Tambah Fasilitas</Button></div>
-      {list.length === 0 ? <Card><EmptyState title="Belum ada fasilitas" /></Card> : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((x) => (
-            <Card key={x.id} className="overflow-hidden">
-              {x.foto_url && <img src={x.foto_url} alt="" loading="lazy" className="aspect-video w-full object-cover" />}
-              <div className="p-4">
-                <p className="font-semibold text-slate-900">{x.nama}</p>
-                {x.deskripsi && <p className="mt-0.5 line-clamp-2 text-sm text-slate-500">{x.deskripsi}</p>}
-                <div className="mt-3 flex gap-2">
-                  <Button size="sm" variant="soft" icon={HiOutlinePencil} onClick={() => buka(x)}>Edit</Button>
-                  <Button size="sm" variant="danger" icon={HiOutlineTrash} onClick={() => setHapus(x)}>Hapus</Button>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      <Modal open={!!form} onClose={() => !saving && setForm(null)} title={form?.id ? "Ubah Fasilitas" : "Tambah Fasilitas"}
-        footer={<><Button variant="secondary" onClick={() => setForm(null)} disabled={saving}>Batal</Button><Button onClick={simpan} loading={saving}>Simpan</Button></>}>
-        {form && (
-          <div className="space-y-4">
-            <Input label="Nama fasilitas" required value={form.nama} onChange={set("nama")} error={errors.nama} maxLength={120} placeholder="Perpustakaan" />
-            <Textarea label="Keterangan (opsional)" rows={3} value={form.deskripsi} onChange={set("deskripsi")} error={errors.deskripsi} maxLength={1000} />
-            <FileDrop label="Foto (opsional)" file={foto} onChange={setFoto} currentUrl={form.fotoUrl} error={errors.foto} />
-          </div>
-        )}
-      </Modal>
-      <ConfirmDialog open={!!hapus} onClose={() => setHapus(null)} onConfirm={hapusItem} loading={busy}
-        title="Hapus fasilitas?" message={<><b>{hapus?.nama}</b> akan dihapus permanen.</>} />
-    </>
-  )
-}
+import { Badge, Button, Card, ConfirmDialog, EmptyState, FileDrop, Input, Modal, PageHeader, Skeleton, Textarea, useToast } from "../components/ui"
 
 export default function ProfilPanel() {
-  const { data, loading, error, refetch } = useQuery("/profil", getProfil)
+  const toast = useToast()
+  const { data, loading, refetch } = useQuery("/profil", getProfil)
   const [tab, setTab] = useState("teks")
+
+  // ---- teks
+  const [teks, setTeks] = useState(null)
+  const [savingTeks, setSavingTeks] = useState(false)
+  useEffect(() => { if (data && !teks) setTeks({ visi: data.visi || "", misi: data.misi || "", sejarah: data.sejarah || "" }) }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
+  const simpanTeks = async () => {
+    setSavingTeks(true)
+    try { await simpanProfilTeks(teks); toast.success("Profil sekolah disimpan"); refetch() } catch (err) { toast.error(err.message) } finally { setSavingTeks(false) }
+  }
+
+  // ---- prestasi
+  const [pf, setPf] = useState(null)
+  const [pErr, setPErr] = useState({})
+  // ---- fasilitas
+  const [ff, setFf] = useState(null)
+  const [fFoto, setFFoto] = useState(null)
+  const [fErr, setFErr] = useState({})
+  const [saving, setSaving] = useState(false)
+  const [hapus, setHapus] = useState(null) // { jenis, item }
+  const [busy, setBusy] = useState(false)
+
+  const simpanPrestasi = async () => {
+    setSaving(true); setPErr({})
+    try {
+      const body = { judul: pf.judul, tingkat: pf.tingkat, tahun: pf.tahun, peraih: pf.peraih, deskripsi: pf.deskripsi }
+      await (pf.id ? updatePrestasi(pf.id, body) : addPrestasi(body))
+      toast.success("Prestasi disimpan"); setPf(null); refetch()
+    } catch (err) { setPErr(fieldErrors(err)); toast.error(err.message) } finally { setSaving(false) }
+  }
+
+  const simpanFasilitas = async () => {
+    setSaving(true); setFErr({})
+    try {
+      const fd = new FormData()
+      fd.append("nama", ff.nama)
+      fd.append("deskripsi", ff.deskripsi || "")
+      if (fFoto) fd.append("foto", fFoto)
+      await (ff.id ? updateFasilitas(ff.id, fd) : addFasilitas(fd))
+      toast.success("Fasilitas disimpan"); setFf(null); setFFoto(null); refetch()
+    } catch (err) { setFErr(fieldErrors(err)); toast.error(err.message) } finally { setSaving(false) }
+  }
+
+  const hapusItem = async () => {
+    setBusy(true)
+    try {
+      await (hapus.jenis === "prestasi" ? deletePrestasi(hapus.item.id) : deleteFasilitas(hapus.item.id))
+      toast.success("Data dihapus"); setHapus(null); refetch()
+    } catch (err) { toast.error(err.message) } finally { setBusy(false) }
+  }
 
   return (
     <>
-      <PageHeader title="Halaman Profil" subtitle="Isi halaman Profil Sekolah untuk pengunjung: visi, misi, sejarah, prestasi, dan fasilitas" />
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Bagian profil">
-        {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={clsx("rounded-xl px-4 py-2 text-sm font-semibold transition", tab === k ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>
-            {label}
-          </button>
+      <PageHeader title="Profil & Fasilitas" subtitle="Konten halaman Profil Sekolah di website publik" />
+
+      <div className="mb-5 inline-flex rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+        {[["teks", "Visi, Misi & Sejarah"], ["prestasi", "Prestasi"], ["fasilitas", "Fasilitas"]].map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)} className={clsx("rounded-lg px-4 py-2 transition", tab === k ? "bg-white text-blue-700 shadow-sm" : "text-slate-500")}>{l}</button>
         ))}
       </div>
 
-      {error && !data ? <Card><ErrorState error={error} onRetry={refetch} /></Card> : loading && !data ? (
-        <Skeleton className="h-64 rounded-2xl" />
-      ) : tab === "teks" ? <TabTeks data={data} refetch={refetch} />
-        : tab === "prestasi" ? <TabPrestasi data={data} refetch={refetch} />
-        : <TabFasilitas data={data} refetch={refetch} />}
+      {loading && !data ? <Skeleton className="h-64 rounded-2xl" /> : tab === "teks" ? (
+        <Card className="max-w-3xl space-y-4 p-5 sm:p-6">
+          {teks && <>
+            <Textarea label="Visi" rows={3} value={teks.visi} onChange={(e) => setTeks({ ...teks, visi: e.target.value })} />
+            <Textarea label="Misi" rows={6} value={teks.misi} onChange={(e) => setTeks({ ...teks, misi: e.target.value })} hint="Satu poin per baris — otomatis ditampilkan sebagai daftar bernomor." />
+            <Textarea label="Sejarah singkat" rows={8} value={teks.sejarah} onChange={(e) => setTeks({ ...teks, sejarah: e.target.value })} />
+            <div className="flex justify-end"><Button onClick={simpanTeks} loading={savingTeks}>Simpan</Button></div>
+          </>}
+        </Card>
+      ) : tab === "prestasi" ? (
+        <>
+          <div className="mb-3 flex justify-end"><Button size="sm" icon={HiOutlinePlus} onClick={() => { setPErr({}); setPf({ judul: "", tingkat: "", tahun: String(new Date().getFullYear()), peraih: "", deskripsi: "" }) }}>Tambah Prestasi</Button></div>
+          {!data?.prestasi?.length ? <Card><EmptyState title="Belum ada prestasi" /></Card> : (
+            <ul className="space-y-3">
+              {data.prestasi.map((p) => (
+                <li key={p.id}><Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-slate-900">{p.judul}</p>{p.tahun && <Badge color="blue">{p.tahun}</Badge>}{p.tingkat && <Badge color="amber">{p.tingkat}</Badge>}</div>
+                    {p.peraih && <p className="text-sm text-slate-500">{p.peraih}</p>}
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <Button size="sm" variant="soft" icon={HiOutlinePencil} onClick={() => { setPErr({}); setPf({ ...p }) }}>Edit</Button>
+                    <Button size="sm" variant="danger" icon={HiOutlineTrash} onClick={() => setHapus({ jenis: "prestasi", item: p })}>Hapus</Button>
+                  </div>
+                </Card></li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="mb-3 flex justify-end"><Button size="sm" icon={HiOutlinePlus} onClick={() => { setFErr({}); setFFoto(null); setFf({ nama: "", deskripsi: "" }) }}>Tambah Fasilitas</Button></div>
+          {!data?.fasilitas?.length ? <Card><EmptyState title="Belum ada fasilitas" /></Card> : (
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {data.fasilitas.map((f) => (
+                <li key={f.id}><Card className="overflow-hidden">
+                  {f.foto_url ? <img src={f.foto_url} alt="" loading="lazy" className="aspect-[16/10] w-full object-cover" /> : <div className="aspect-[16/10] bg-slate-100" />}
+                  <div className="space-y-2 p-4">
+                    <p className="font-semibold text-slate-900">{f.nama}</p>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="soft" icon={HiOutlinePencil} className="flex-1" onClick={() => { setFErr({}); setFFoto(null); setFf({ ...f }) }}>Edit</Button>
+                      <Button size="sm" variant="danger" icon={HiOutlineTrash} onClick={() => setHapus({ jenis: "fasilitas", item: f })} aria-label="Hapus" />
+                    </div>
+                  </div>
+                </Card></li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      <Modal open={!!pf} onClose={() => setPf(null)} title={pf?.id ? "Ubah Prestasi" : "Tambah Prestasi"}
+        footer={<><Button variant="secondary" onClick={() => setPf(null)}>Batal</Button><Button onClick={simpanPrestasi} loading={saving}>Simpan</Button></>}>
+        {pf && <div className="space-y-4">
+          <Input label="Judul prestasi" required value={pf.judul} onChange={(e) => setPf({ ...pf, judul: e.target.value })} error={pErr.judul} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Tahun" value={pf.tahun} onChange={(e) => setPf({ ...pf, tahun: e.target.value })} error={pErr.tahun} />
+            <Input label="Tingkat" placeholder="Kota / Provinsi / Nasional" value={pf.tingkat} onChange={(e) => setPf({ ...pf, tingkat: e.target.value })} error={pErr.tingkat} />
+          </div>
+          <Input label="Peraih / tim" value={pf.peraih} onChange={(e) => setPf({ ...pf, peraih: e.target.value })} error={pErr.peraih} />
+          <Textarea label="Keterangan" rows={3} value={pf.deskripsi} onChange={(e) => setPf({ ...pf, deskripsi: e.target.value })} error={pErr.deskripsi} />
+        </div>}
+      </Modal>
+
+      <Modal open={!!ff} onClose={() => setFf(null)} title={ff?.id ? "Ubah Fasilitas" : "Tambah Fasilitas"}
+        footer={<><Button variant="secondary" onClick={() => setFf(null)}>Batal</Button><Button onClick={simpanFasilitas} loading={saving}>Simpan</Button></>}>
+        {ff && <div className="space-y-4">
+          <Input label="Nama fasilitas" required value={ff.nama} onChange={(e) => setFf({ ...ff, nama: e.target.value })} error={fErr.nama} />
+          <Textarea label="Deskripsi" rows={3} value={ff.deskripsi || ""} onChange={(e) => setFf({ ...ff, deskripsi: e.target.value })} error={fErr.deskripsi} />
+          <FileDrop label="Foto" file={fFoto} onChange={setFFoto} currentUrl={ff.foto_url} error={fErr.foto} />
+        </div>}
+      </Modal>
+
+      <ConfirmDialog open={!!hapus} onClose={() => setHapus(null)} onConfirm={hapusItem} loading={busy}
+        title="Hapus data?" message={<><b>{hapus?.item?.judul || hapus?.item?.nama}</b> akan dihapus dari profil sekolah.</>} />
     </>
   )
 }

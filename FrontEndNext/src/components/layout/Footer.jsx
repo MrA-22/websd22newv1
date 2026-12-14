@@ -26,6 +26,9 @@ export default function Footer({ initialIdentitas = null }) {
         <div>
           <p className="mb-3 text-sm font-semibold text-slate-900">Tautan</p>
           <ul className="space-y-2 text-sm text-slate-600">
+            <li><Link className="hover:text-blue-600" href="/profil">Profil Sekolah</Link></li>
+            <li><Link className="hover:text-blue-600" href="/kalender">Kalender Kegiatan</Link></li>
+            <li><Link className="hover:text-blue-600" href="/ppdb">PPDB Online</Link></li>
             <li><Link className="hover:text-blue-600" href="/artikel">Artikel</Link></li>
             <li><Link className="hover:text-blue-600" href="/galery">Galeri</Link></li>
             <li><Link className="hover:text-blue-600" href="/contact">Kontak</Link></li>
