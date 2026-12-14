@@ -9,6 +9,7 @@ import {
   HiOutlineBookOpen, HiOutlineCalendar, HiOutlineChartBar, HiOutlineHome, HiOutlineLogout,
   HiOutlineMenu, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineUserGroup, HiOutlineUsers, HiOutlineX,
   HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone, HiOutlineTrendingUp, HiOutlineShieldCheck,
+  HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineClipboardList,
 } from "react-icons/hi"
 import { useAuth } from "../../lib/auth"
 import { getIdentitas, getJumlahNotifikasi } from "../../lib/api"
@@ -32,6 +33,10 @@ const MENUS = {
       { to: "/pengumumanpanel", label: "Pengumuman", icon: HiOutlineSpeakerphone, match: ["/pengumumanpanel"] },
       { to: "/artikelpanel", label: "Artikel", icon: HiOutlineNewspaper, match: ["/artikelpanel", "/addartikel", "/ubahartikel"] },
       { to: "/latarsekolah", label: "Profil Sekolah", icon: HiOutlineOfficeBuilding, match: ["/latarsekolah"] },
+      { to: "/profilpanel", label: "Halaman Profil", icon: HiOutlineAcademicCap, match: ["/profilpanel"] },
+      { to: "/kegiatanpanel", label: "Kalender Kegiatan", icon: HiOutlineCalendar, match: ["/kegiatanpanel"] },
+      { to: "/albumpanel", label: "Album Galeri", icon: HiOutlinePhotograph, match: ["/albumpanel"] },
+      { to: "/ppdbpanel", label: "PPDB Online", icon: HiOutlineClipboardList, match: ["/ppdbpanel"] },
     ] },
     { section: "Keamanan", items: [
       { to: "/akun", label: "Auth", icon: HiOutlineKey, match: ["/akun"] },

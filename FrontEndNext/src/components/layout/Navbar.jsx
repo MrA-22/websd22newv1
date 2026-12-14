@@ -13,8 +13,11 @@ import { Skeleton } from "../ui"
 
 const LINKS = [
   { to: "/", label: "Beranda", end: true },
+  { to: "/profil", label: "Profil" },
   { to: "/artikel", label: "Artikel" },
   { to: "/galery", label: "Galeri" },
+  { to: "/kalender", label: "Kalender" },
+  { to: "/ppdb", label: "PPDB" },
   { to: "/contact", label: "Kontak" },
 ]
 
@@ -61,14 +64,14 @@ export default function Navbar({ initialIdentitas = null }) {
             )}
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Navigasi utama">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Navigasi utama">
             {LINKS.map((l) => <Link key={l.to} href={l.to} className={linkCls(l)} aria-current={isActive(l) ? "page" : undefined}>{l.label}</Link>)}
           </nav>
 
-          <div className="hidden items-center gap-2 md:flex">{authButtons}</div>
+          <div className="hidden items-center gap-2 lg:flex">{authButtons}</div>
 
           <button onClick={() => setOpen(true)} aria-label="Buka menu" aria-expanded={open}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 md:hidden">
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 lg:hidden">
             <HiOutlineMenu className="h-6 w-6" />
           </button>
         </div>
@@ -76,7 +79,7 @@ export default function Navbar({ initialIdentitas = null }) {
 
       <AnimatePresence>
         {open && (
-          <div className="fixed inset-0 z-[60] md:hidden">
+          <div className="fixed inset-0 z-[60] lg:hidden">
             <motion.div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setOpen(false)}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
             <motion.aside role="dialog" aria-modal="true" aria-label="Menu"

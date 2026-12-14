@@ -83,3 +83,35 @@ export const importSiswa = (rows, dry_run) => post("/siswa/import", { rows, dry_
 export const kenaikanKelas = (data) => post("/kenaikan-kelas", data).then(afterWrite("/siswa", "/kelas", "/nilai", "/beranda", "/dashboard", "/rekap"))
 export const getRiwayatKenaikan = () => get("/kenaikan-kelas/riwayat", { ttl: 0, force: true })
 export const getLogAktivitas = (query) => get("/log-aktivitas", { query, ttl: 0, force: true })
+
+// ===== TAHAP 3 =====
+export const getKegiatan = (query) => get("/kegiatan", { query, ttl: 30000 })
+export const addKegiatan = (data) => post("/kegiatan", data).then(afterWrite("/kegiatan"))
+export const updateKegiatan = (id, data) => put(`/kegiatan/${id}`, data).then(afterWrite("/kegiatan"))
+export const deleteKegiatan = (id) => del(`/kegiatan/${id}`).then(afterWrite("/kegiatan"))
+
+export const getAlbumList = () => get("/album", { ttl: 30000 })
+export const getAlbum = (id) => get(`/album/${id}`, { ttl: 30000 })
+export const saveAlbum = (id, formData) => post(id ? `/album/${id}` : "/album", formData).then(afterWrite("/album"))
+export const addFotoAlbum = (id, formData) => post(`/album/${id}/foto`, formData, { timeout: 90000 }).then(afterWrite("/album"))
+export const deleteAlbumFoto = (id) => del(`/album/foto/${id}`).then(afterWrite("/album"))
+export const deleteAlbum = (id) => del(`/album/${id}`).then(afterWrite("/album"))
+
+export const getProfil = () => get("/profil", { ttl: 30000 })
+export const simpanProfilTeks = (data) => post("/profil/teks", data).then(afterWrite("/profil"))
+export const addPrestasi = (data) => post("/prestasi", data).then(afterWrite("/profil"))
+export const updatePrestasi = (id, data) => put(`/prestasi/${id}`, data).then(afterWrite("/profil"))
+export const deletePrestasi = (id) => del(`/prestasi/${id}`).then(afterWrite("/profil"))
+export const addFasilitas = (formData) => post("/fasilitas", formData).then(afterWrite("/profil"))
+export const updateFasilitas = (id, formData) => post(`/fasilitas/${id}`, formData).then(afterWrite("/profil"))
+export const deleteFasilitas = (id) => del(`/fasilitas/${id}`).then(afterWrite("/profil"))
+
+export const getPpdbInfo = () => get("/ppdb/info", { ttl: 0, force: true })
+export const daftarPpdb = (data) => post("/ppdb/daftar", data)
+export const cekStatusPpdb = (data) => post("/ppdb/status", data)
+export const getPpdbList = () => get("/ppdb", { ttl: 0, force: true })
+export const ubahStatusPpdb = (id, data) => put(`/ppdb/${id}`, data)
+export const jadikanSiswaPpdb = (id, data) => post(`/ppdb/${id}/jadikan-siswa`, data).then(afterWrite("/siswa", "/kelas", "/beranda", "/dashboard"))
+export const deletePpdb = (id) => del(`/ppdb/${id}`)
+export const simpanPengaturanPpdb = (data) => post("/ppdb/pengaturan", data)
+

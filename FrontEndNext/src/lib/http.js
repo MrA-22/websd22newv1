@@ -136,6 +136,6 @@ export function get(path, { query, ttl = 30000, force = false, signal } = {}) {
   return p
 }
 
-export const post = (path, body) => send(path, { method: "POST", body })
+export const post = (path, body, opts) => send(path, { method: "POST", body, ...opts })
 export const put = (path, body) => send(path, { method: "PUT", body })
 export const del = (path) => send(path, { method: "DELETE" })
