@@ -82,6 +82,7 @@ func (a *App) routes() http.Handler {
 	mux := http.NewServeMux()
 	login := newLimiter(10, time.Minute)
 	sandi := newLimiter(20, time.Minute)
+	ppdbLimit := newLimiter(6, time.Minute)
 	pub := func(h http.HandlerFunc) http.HandlerFunc { return publicCache(60, h) }
 	adminGuru := a.auth("admin", "guru")
 	admin := a.auth("admin")
@@ -127,8 +128,12 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/kenaikan-kelas/riwayat", admin(a.kenaikanRiwayat))
 	mux.HandleFunc("GET /api/log-aktivitas", admin(a.logList))
 
-	// ===== tahap 3: kalender, album, profil, PPDB =====
-	ppdbLimit := newLimiter(8, time.Hour)
+	mux.HandleFunc("GET /api/absensi", adminGuru(a.absensiGet))
+	mux.HandleFunc("POST /api/absensi", adminGuru(a.absensiSimpan))
+	mux.HandleFunc("GET /api/absensi/rekap", adminGuru(a.absensiRekap))
+	mux.HandleFunc("GET /api/absensi-saya", a.auth("siswa")(a.absensiSaya))
+
+	// Tahap 3: kalender, album, profil, PPDB
 	mux.HandleFunc("GET /api/kegiatan", pub(a.kegiatanList))
 	mux.HandleFunc("POST /api/kegiatan", admin(a.kegiatanStore))
 	mux.HandleFunc("PUT /api/kegiatan/{id}", admin(a.kegiatanUpdate))
@@ -137,11 +142,10 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/album", pub(a.albumList))
 	mux.HandleFunc("GET /api/album/{id}", pub(a.albumShow))
 	mux.HandleFunc("POST /api/album", admin(a.albumStore))
-	mux.HandleFunc("PUT /api/album/{id}", admin(a.albumUpdate))
-	mux.HandleFunc("DELETE /api/album/{id}", admin(a.albumDelete))
-	mux.HandleFunc("POST /api/album/{id}/foto", admin(a.albumUpload))
-	mux.HandleFunc("POST /api/album/{id}/sampul", admin(a.albumSampul))
+	mux.HandleFunc("POST /api/album/{id}", admin(a.albumUpdate))
+	mux.HandleFunc("POST /api/album/{id}/foto", admin(a.albumFotoTambah))
 	mux.HandleFunc("DELETE /api/album/foto/{id}", admin(a.albumFotoDelete))
+	mux.HandleFunc("DELETE /api/album/{id}", admin(a.albumDelete))
 
 	mux.HandleFunc("GET /api/profil", pub(a.profilGet))
 	mux.HandleFunc("POST /api/profil/teks", admin(a.profilTeksSimpan))
@@ -152,19 +156,14 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/fasilitas/{id}", admin(a.fasilitasUpdate))
 	mux.HandleFunc("DELETE /api/fasilitas/{id}", admin(a.fasilitasDelete))
 
-	mux.HandleFunc("GET /api/ppdb/info", pub(a.ppdbInfoGet))
+	mux.HandleFunc("GET /api/ppdb/info", a.ppdbInfoGet)
 	mux.HandleFunc("POST /api/ppdb/daftar", ppdbLimit.wrap(a.ppdbDaftar))
-	mux.HandleFunc("POST /api/ppdb/status", ppdbLimit.wrap(a.ppdbStatus))
-	mux.HandleFunc("POST /api/ppdb/pengaturan", admin(a.ppdbPengaturanSimpan))
-	mux.HandleFunc("GET /api/ppdb/pendaftar", admin(a.ppdbList))
-	mux.HandleFunc("PUT /api/ppdb/pendaftar/{id}", admin(a.ppdbUbah))
-	mux.HandleFunc("DELETE /api/ppdb/pendaftar/{id}", admin(a.ppdbHapus))
-	mux.HandleFunc("POST /api/ppdb/pendaftar/{id}/jadikan-siswa", admin(a.ppdbJadikanSiswa))
-
-	mux.HandleFunc("GET /api/absensi", adminGuru(a.absensiGet))
-	mux.HandleFunc("POST /api/absensi", adminGuru(a.absensiSimpan))
-	mux.HandleFunc("GET /api/absensi/rekap", adminGuru(a.absensiRekap))
-	mux.HandleFunc("GET /api/absensi-saya", a.auth("siswa")(a.absensiSaya))
+	mux.HandleFunc("POST /api/ppdb/status", ppdbLimit.wrap(a.ppdbCekStatus))
+	mux.HandleFunc("GET /api/ppdb", admin(a.ppdbList))
+	mux.HandleFunc("PUT /api/ppdb/{id}", admin(a.ppdbUbahStatus))
+	mux.HandleFunc("POST /api/ppdb/{id}/jadikan-siswa", admin(a.ppdbJadikanSiswa))
+	mux.HandleFunc("DELETE /api/ppdb/{id}", admin(a.ppdbDelete))
+	mux.HandleFunc("POST /api/ppdb/pengaturan", admin(a.ppdbPengaturan))
 
 	mux.HandleFunc("GET /api/akun/admin", admin(a.akunAdminList))
 	mux.HandleFunc("POST /api/akun/admin", admin(a.akunAdminStore))
@@ -275,32 +274,6 @@ func (a *App) ensureSchema(ctx context.Context) {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_log_waktu ON log_aktivitas (waktu DESC)`,
 		`DELETE FROM log_aktivitas WHERE waktu < NOW() - INTERVAL '180 days'`,
-		// Tahap 3
-		`CREATE TABLE IF NOT EXISTS kegiatan (
-			id BIGSERIAL PRIMARY KEY, judul TEXT NOT NULL, deskripsi TEXT, lokasi TEXT,
-			kategori TEXT NOT NULL DEFAULT 'kegiatan', tanggal_mulai DATE NOT NULL, tanggal_selesai DATE
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_kegiatan_tanggal ON kegiatan (tanggal_mulai)`,
-		`CREATE TABLE IF NOT EXISTS album (
-			id BIGSERIAL PRIMARY KEY, judul TEXT NOT NULL, deskripsi TEXT, tanggal DATE DEFAULT CURRENT_DATE, sampul TEXT
-		)`,
-		`CREATE TABLE IF NOT EXISTS album_foto (
-			id BIGSERIAL PRIMARY KEY, id_album BIGINT NOT NULL, file TEXT NOT NULL, keterangan TEXT,
-			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_album_foto_album ON album_foto (id_album)`,
-		`CREATE TABLE IF NOT EXISTS prestasi (
-			id BIGSERIAL PRIMARY KEY, judul TEXT NOT NULL, tingkat TEXT, tahun TEXT, peraih TEXT, deskripsi TEXT
-		)`,
-		`CREATE TABLE IF NOT EXISTS fasilitas (
-			id BIGSERIAL PRIMARY KEY, nama TEXT NOT NULL, deskripsi TEXT, foto TEXT
-		)`,
-		`CREATE TABLE IF NOT EXISTS ppdb_pendaftar (
-			id BIGSERIAL PRIMARY KEY, no_daftar TEXT UNIQUE, nama TEXT NOT NULL, tempat_lahir TEXT, tanggal_lahir DATE NOT NULL,
-			jenis_kelamin TEXT, alamat TEXT, asal_sekolah TEXT, nama_ortu TEXT, nohp_ortu TEXT, email TEXT,
-			status TEXT NOT NULL DEFAULT 'baru', catatan TEXT, id_siswa BIGINT, dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_ppdb_status ON ppdb_pendaftar (status)`,
 		`CREATE TABLE IF NOT EXISTS pengumuman (
 			id BIGSERIAL PRIMARY KEY,
 			judul TEXT NOT NULL,
@@ -312,6 +285,68 @@ func (a *App) ensureSchema(ctx context.Context) {
 			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_permintaan_sandi_siswa ON permintaan_sandi (id_siswa, status)`,
+		// Tahap 3: kalender kegiatan, album galeri, profil sekolah, PPDB online
+		`CREATE TABLE IF NOT EXISTS kegiatan (
+			id BIGSERIAL PRIMARY KEY,
+			judul TEXT NOT NULL,
+			deskripsi TEXT,
+			jenis TEXT NOT NULL DEFAULT 'kegiatan',
+			mulai DATE NOT NULL,
+			selesai DATE,
+			lokasi TEXT,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_kegiatan_mulai ON kegiatan (mulai)`,
+		`CREATE TABLE IF NOT EXISTS album (
+			id BIGSERIAL PRIMARY KEY,
+			judul TEXT NOT NULL,
+			deskripsi TEXT,
+			tanggal DATE NOT NULL DEFAULT CURRENT_DATE,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE TABLE IF NOT EXISTS album_foto (
+			id BIGSERIAL PRIMARY KEY,
+			id_album BIGINT NOT NULL,
+			foto TEXT NOT NULL,
+			keterangan TEXT,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_album_foto_album ON album_foto (id_album, id)`,
+		`CREATE TABLE IF NOT EXISTS prestasi (
+			id BIGSERIAL PRIMARY KEY,
+			judul TEXT NOT NULL,
+			tingkat TEXT NOT NULL DEFAULT 'Sekolah',
+			tahun INT NOT NULL,
+			peraih TEXT,
+			deskripsi TEXT,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE TABLE IF NOT EXISTS fasilitas (
+			id BIGSERIAL PRIMARY KEY,
+			nama TEXT NOT NULL,
+			deskripsi TEXT,
+			foto TEXT,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE TABLE IF NOT EXISTS ppdb_pendaftar (
+			id BIGSERIAL PRIMARY KEY,
+			nomor TEXT NOT NULL UNIQUE,
+			tahun TEXT NOT NULL,
+			nama TEXT NOT NULL,
+			nisn TEXT,
+			tempat_lahir TEXT NOT NULL,
+			tgl_lahir DATE NOT NULL,
+			jenis_kelamin TEXT NOT NULL,
+			alamat TEXT NOT NULL,
+			asal_sekolah TEXT,
+			nama_ortu TEXT NOT NULL,
+			hp_ortu TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'menunggu',
+			catatan TEXT,
+			id_siswa BIGINT,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_ppdb_status ON ppdb_pendaftar (status, id DESC)`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {
