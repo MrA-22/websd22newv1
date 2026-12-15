@@ -14,6 +14,7 @@ type kegiatanIn struct {
 	Deskripsi string `json:"deskripsi"`
 	Lokasi    string `json:"lokasi"`
 	Kategori  string `json:"kategori"`
+	Jenis     string `json:"jenis"`
 	Mulai     string `json:"tanggal_mulai"`
 	Selesai   string `json:"tanggal_selesai"`
 }
@@ -43,12 +44,12 @@ func validateKegiatan(in *kegiatanIn) *validator {
 
 // GET /api/kegiatan — publik: kegiatan ±1 tahun. Admin (?semua=1): seluruh data.
 func (a *App) kegiatanList(w http.ResponseWriter, r *http.Request) {
-	where := ` WHERE COALESCE(tanggal_selesai, tanggal_mulai) >= CURRENT_DATE - 31 AND tanggal_mulai <= CURRENT_DATE + 400`
+	where := ` WHERE COALESCE(selesai, mulai) >= CURRENT_DATE - 31 AND mulai <= CURRENT_DATE + 400`
 	if c := a.optionalClaims(r); c != nil && c.Role == "admin" && r.URL.Query().Get("semua") != "" {
 		where = ""
 	}
-	rows, err := a.db.QueryContext(r.Context(), `SELECT id, judul, COALESCE(deskripsi,''), tanggal_mulai::text, COALESCE(tanggal_selesai::text,''),
-		COALESCE(lokasi,''), kategori FROM kegiatan`+where+` ORDER BY tanggal_mulai, id LIMIT 1000`)
+	rows, err := a.db.QueryContext(r.Context(), `SELECT id, judul, COALESCE(deskripsi,''), COALESCE(mulai::text,''), COALESCE(selesai::text,''),
+		COALESCE(lokasi,''), COALESCE(kategori,'kegiatan'), COALESCE(jenis,'') FROM kegiatan`+where+` ORDER BY mulai NULLS LAST, id LIMIT 1000`)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -57,13 +58,25 @@ func (a *App) kegiatanList(w http.ResponseWriter, r *http.Request) {
 	out := []M{}
 	for rows.Next() {
 		var id int64
-		var judul, desk, mulai, selesai, lokasi, kat string
-		if err := rows.Scan(&id, &judul, &desk, &mulai, &selesai, &lokasi, &kat); err != nil {
+		var judul, desk, mulai, selesai, lokasi, kat, jenis string
+		if err := rows.Scan(&id, &judul, &desk, &mulai, &selesai, &lokasi, &kat, &jenis); err != nil {
 			serverError(w, err)
 			return
 		}
-		out = append(out, M{"id": id, "judul": judul, "deskripsi": desk, "tanggal_mulai": mulai[:10],
-			"tanggal_selesai": nullIfEmpty(selesai), "lokasi": lokasi, "kategori": kat})
+		tglMulai := mulai
+		if len(tglMulai) >= 10 {
+			tglMulai = tglMulai[:10]
+		}
+		out = append(out, M{
+			"id":              id,
+			"judul":           judul,
+			"deskripsi":       desk,
+			"tanggal_mulai":   tglMulai,
+			"tanggal_selesai": nullIfEmpty(selesai),
+			"lokasi":          lokasi,
+			"kategori":        kat,
+			"jenis":           jenis,
+		})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
@@ -82,9 +95,14 @@ func (a *App) kegiatanStore(w http.ResponseWriter, r *http.Request) {
 		v.respond(w)
 		return
 	}
+	jenis := strings.TrimSpace(in.Jenis)
+	if jenis == "" {
+		jenis = in.Kategori
+	}
 	var id int64
-	err := a.db.QueryRowContext(r.Context(), `INSERT INTO kegiatan (judul, deskripsi, lokasi, kategori, tanggal_mulai, tanggal_selesai)
-		VALUES ($1,$2,$3,$4,$5::date,$6::date) RETURNING id`, in.Judul, nullIfEmpty(in.Deskripsi), nullIfEmpty(in.Lokasi), in.Kategori, in.Mulai, nullIfEmpty(in.Selesai)).Scan(&id)
+	err := a.db.QueryRowContext(r.Context(), `INSERT INTO kegiatan (judul, deskripsi, lokasi, kategori, jenis, mulai, selesai)
+		VALUES ($1,$2,$3,$4,$5,$6::date,$7::date) RETURNING id`,
+		in.Judul, nullIfEmpty(in.Deskripsi), nullIfEmpty(in.Lokasi), in.Kategori, jenis, in.Mulai, nullIfEmpty(in.Selesai)).Scan(&id)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -108,8 +126,12 @@ func (a *App) kegiatanUpdate(w http.ResponseWriter, r *http.Request) {
 		v.respond(w)
 		return
 	}
-	res, err := a.db.ExecContext(r.Context(), `UPDATE kegiatan SET judul=$1, deskripsi=$2, lokasi=$3, kategori=$4, tanggal_mulai=$5::date, tanggal_selesai=$6::date WHERE id=$7`,
-		in.Judul, nullIfEmpty(in.Deskripsi), nullIfEmpty(in.Lokasi), in.Kategori, in.Mulai, nullIfEmpty(in.Selesai), id)
+	jenis := strings.TrimSpace(in.Jenis)
+	if jenis == "" {
+		jenis = in.Kategori
+	}
+	res, err := a.db.ExecContext(r.Context(), `UPDATE kegiatan SET judul=$1, deskripsi=$2, lokasi=$3, kategori=$4, jenis=$5, mulai=$6::date, selesai=$7::date WHERE id=$8`,
+		in.Judul, nullIfEmpty(in.Deskripsi), nullIfEmpty(in.Lokasi), in.Kategori, jenis, in.Mulai, nullIfEmpty(in.Selesai), id)
 	if err != nil {
 		serverError(w, err)
 		return
