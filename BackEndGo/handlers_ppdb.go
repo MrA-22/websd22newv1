@@ -10,7 +10,13 @@ import (
 	"time"
 )
 
-var statusPPDB = map[string]bool{"baru": true, "diterima": true, "ditolak": true}
+var statusPPDB = map[string]bool{
+	"baru":         true,
+	"menunggu":     true,
+	"diverifikasi": true,
+	"diterima":     true,
+	"ditolak":      true,
+}
 
 type ppdbInfo struct {
 	Buka    bool   `json:"buka"`
@@ -25,7 +31,13 @@ func (a *App) ambilPPDB(r *http.Request) (ppdbInfo, error) {
 	if err != nil {
 		return ppdbInfo{}, err
 	}
-	return ppdbInfo{Buka: kv["ppdb_buka"] == "1", Tahun: kv["ppdb_tahun"], Mulai: kv["ppdb_mulai"], Selesai: kv["ppdb_selesai"], Info: kv["ppdb_info"]}, nil
+	return ppdbInfo{
+		Buka:    kv["ppdb_buka"] == "1",
+		Tahun:   kv["ppdb_tahun"],
+		Mulai:   kv["ppdb_mulai"],
+		Selesai: kv["ppdb_selesai"],
+		Info:    kv["ppdb_info"],
+	}, nil
 }
 
 // terbuka: saklar admin aktif DAN hari ini berada dalam periode (bila periode diisi).
@@ -50,7 +62,14 @@ func (a *App) ppdbInfoGet(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, M{"buka": p.Buka, "terbuka": a.ppdbTerbuka(p), "tahun": p.Tahun, "mulai": nullIfEmpty(p.Mulai), "selesai": nullIfEmpty(p.Selesai), "info": p.Info})
+	writeJSON(w, http.StatusOK, M{
+		"buka":    p.Buka,
+		"terbuka": a.ppdbTerbuka(p),
+		"tahun":   p.Tahun,
+		"mulai":   nullIfEmpty(p.Mulai),
+		"selesai": nullIfEmpty(p.Selesai),
+		"info":    p.Info,
+	})
 }
 
 // POST /api/ppdb/pengaturan — admin.
@@ -80,7 +99,11 @@ func (a *App) ppdbPengaturanSimpan(w http.ResponseWriter, r *http.Request) {
 		buka = "1"
 	}
 	if err := a.simpanPengaturan(r.Context(), map[string]string{
-		"ppdb_buka": buka, "ppdb_tahun": in.Tahun, "ppdb_mulai": in.Mulai, "ppdb_selesai": in.Selesai, "ppdb_info": strings.TrimSpace(in.Info),
+		"ppdb_buka":    buka,
+		"ppdb_tahun":   in.Tahun,
+		"ppdb_mulai":   in.Mulai,
+		"ppdb_selesai": in.Selesai,
+		"ppdb_info":    strings.TrimSpace(in.Info),
 	}); err != nil {
 		serverError(w, err)
 		return
@@ -91,6 +114,7 @@ func (a *App) ppdbPengaturanSimpan(w http.ResponseWriter, r *http.Request) {
 
 type ppdbIn struct {
 	Nama         string `json:"nama"`
+	NISN         string `json:"nisn"`
 	TempatLahir  string `json:"tempat_lahir"`
 	TanggalLahir string `json:"tanggal_lahir"`
 	JenisKelamin string `json:"jenis_kelamin"`
@@ -98,7 +122,6 @@ type ppdbIn struct {
 	AsalSekolah  string `json:"asal_sekolah"`
 	NamaOrtu     string `json:"nama_ortu"`
 	NoHPOrtu     string `json:"nohp_ortu"`
-	Email        string `json:"email"`
 }
 
 // POST /api/ppdb/daftar — publik (dibatasi per IP).
@@ -125,16 +148,16 @@ func (a *App) ppdbDaftar(w http.ResponseWriter, r *http.Request) {
 	in.Alamat = v.required("alamat", "Alamat", in.Alamat)
 	in.NamaOrtu = v.required("nama_ortu", "Nama orang tua/wali", in.NamaOrtu)
 	in.NoHPOrtu = v.required("nohp_ortu", "No. HP orang tua/wali", in.NoHPOrtu)
+	in.NISN = strings.TrimSpace(in.NISN)
 	in.AsalSekolah = strings.TrimSpace(in.AsalSekolah)
-	in.Email = strings.TrimSpace(in.Email)
 	in.JenisKelamin = strings.ToUpper(strings.TrimSpace(in.JenisKelamin))
 	v.max("nama", "Nama lengkap", in.Nama, 100)
+	v.max("nisn", "NISN", in.NISN, 20)
 	v.max("tempat_lahir", "Tempat lahir", in.TempatLahir, 60)
 	v.max("alamat", "Alamat", in.Alamat, 500)
 	v.max("asal_sekolah", "Asal sekolah", in.AsalSekolah, 100)
 	v.max("nama_ortu", "Nama orang tua/wali", in.NamaOrtu, 100)
 	v.max("nohp_ortu", "No. HP orang tua/wali", in.NoHPOrtu, 20)
-	v.email("email", "Email", in.Email)
 	v.date("tanggal_lahir", "Tanggal lahir", in.TanggalLahir)
 	if in.JenisKelamin != "L" && in.JenisKelamin != "P" {
 		v.add("jenis_kelamin", "Jenis kelamin wajib dipilih.")
@@ -154,7 +177,7 @@ func (a *App) ppdbDaftar(w http.ResponseWriter, r *http.Request) {
 
 	// Cegah pendaftaran ganda (nama + tanggal lahir sama, yang belum ditolak)
 	var dup bool
-	if err := a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM ppdb_pendaftar WHERE LOWER(nama) = LOWER($1) AND tanggal_lahir = $2::date AND status <> 'ditolak')`,
+	if err := a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM ppdb_pendaftar WHERE LOWER(nama) = LOWER($1) AND tgl_lahir = $2::date AND status <> 'ditolak')`,
 		in.Nama, in.TanggalLahir).Scan(&dup); err != nil {
 		serverError(w, err)
 		return
@@ -168,7 +191,7 @@ func (a *App) ppdbDaftar(w http.ResponseWriter, r *http.Request) {
 	if tahun == "" {
 		tahun = strconv.Itoa(time.Now().In(a.loc).Year())
 	}
-	tahun = strings.ReplaceAll(strings.ReplaceAll(tahun, "/", "-"), " ", "")
+	tahunClean := strings.ReplaceAll(strings.ReplaceAll(tahun, "/", "-"), " ", "")
 
 	tx, err := a.db.BeginTx(r.Context(), nil)
 	if err != nil {
@@ -177,14 +200,14 @@ func (a *App) ppdbDaftar(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	var id int64
-	if err = tx.QueryRowContext(r.Context(), `INSERT INTO ppdb_pendaftar (nama, tempat_lahir, tanggal_lahir, jenis_kelamin, alamat, asal_sekolah, nama_ortu, nohp_ortu, email)
-		VALUES ($1,$2,$3::date,$4,$5,$6,$7,$8,$9) RETURNING id`,
-		in.Nama, in.TempatLahir, in.TanggalLahir, in.JenisKelamin, in.Alamat, nullIfEmpty(in.AsalSekolah), in.NamaOrtu, in.NoHPOrtu, nullIfEmpty(in.Email)).Scan(&id); err != nil {
+	if err = tx.QueryRowContext(r.Context(), `INSERT INTO ppdb_pendaftar (tahun, nama, nisn, tempat_lahir, tgl_lahir, jenis_kelamin, alamat, asal_sekolah, nama_ortu, hp_ortu, status)
+		VALUES ($1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,'menunggu') RETURNING id`,
+		tahun, in.Nama, nullIfEmpty(in.NISN), in.TempatLahir, in.TanggalLahir, in.JenisKelamin, in.Alamat, nullIfEmpty(in.AsalSekolah), in.NamaOrtu, in.NoHPOrtu).Scan(&id); err != nil {
 		serverError(w, err)
 		return
 	}
-	noDaftar := fmt.Sprintf("PPDB-%s-%04d", tahun, id)
-	if _, err = tx.ExecContext(r.Context(), `UPDATE ppdb_pendaftar SET no_daftar = $1 WHERE id = $2`, noDaftar, id); err != nil {
+	noDaftar := fmt.Sprintf("PPDB-%s-%04d", tahunClean, id)
+	if _, err = tx.ExecContext(r.Context(), `UPDATE ppdb_pendaftar SET nomor = $1 WHERE id = $2`, noDaftar, id); err != nil {
 		serverError(w, err)
 		return
 	}
@@ -193,22 +216,27 @@ func (a *App) ppdbDaftar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.catatSebagai("publik", in.Nama, r, "daftar", "ppdb", noDaftar)
-	created(w, "Pendaftaran berhasil dikirim", M{"no_daftar": noDaftar, "nama": in.Nama})
+	created(w, "Pendaftaran berhasil dikirim", M{"no_daftar": noDaftar, "nomor": noDaftar, "nama": in.Nama})
 }
 
 // POST /api/ppdb/status {no_daftar, tanggal_lahir} — publik (dibatasi per IP).
 func (a *App) ppdbStatus(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		NoDaftar     string `json:"no_daftar"`
+		Nomor        string `json:"nomor"`
 		TanggalLahir string `json:"tanggal_lahir"`
 	}
 	if err := decodeJSON(r, &in); err != nil {
 		fail(w, http.StatusBadRequest, "Permintaan tidak valid.")
 		return
 	}
+	kode := strings.TrimSpace(in.NoDaftar)
+	if kode == "" {
+		kode = strings.TrimSpace(in.Nomor)
+	}
 	var nama, status, catatan string
 	err := a.db.QueryRowContext(r.Context(), `SELECT nama, status, COALESCE(catatan,'') FROM ppdb_pendaftar
-		WHERE UPPER(no_daftar) = UPPER($1) AND tanggal_lahir::text = $2`, strings.TrimSpace(in.NoDaftar), strings.TrimSpace(in.TanggalLahir)).Scan(&nama, &status, &catatan)
+		WHERE UPPER(nomor) = UPPER($1) AND tgl_lahir::text = $2`, kode, strings.TrimSpace(in.TanggalLahir)).Scan(&nama, &status, &catatan)
 	if errors.Is(err, sql.ErrNoRows) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan. Periksa nomor pendaftaran dan tanggal lahir.")
 		return
@@ -225,8 +253,8 @@ func (a *App) ppdbStatus(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/ppdb/pendaftar?status= — admin.
 func (a *App) ppdbList(w http.ResponseWriter, r *http.Request) {
-	q := `SELECT id, COALESCE(no_daftar,''), nama, COALESCE(tempat_lahir,''), tanggal_lahir::text, COALESCE(jenis_kelamin,''), COALESCE(alamat,''),
-		COALESCE(asal_sekolah,''), COALESCE(nama_ortu,''), COALESCE(nohp_ortu,''), COALESCE(email,''), status, COALESCE(catatan,''), COALESCE(id_siswa,0), dibuat
+	q := `SELECT id, COALESCE(nomor,''), COALESCE(tahun,''), nama, COALESCE(nisn,''), COALESCE(tempat_lahir,''), COALESCE(tgl_lahir::text,''), COALESCE(jenis_kelamin,''), COALESCE(alamat,''),
+		COALESCE(asal_sekolah,''), COALESCE(nama_ortu,''), COALESCE(hp_ortu,''), status, COALESCE(catatan,''), COALESCE(id_siswa,0), dibuat
 		FROM ppdb_pendaftar`
 	var args []any
 	if s := r.URL.Query().Get("status"); s != "" {
@@ -243,15 +271,36 @@ func (a *App) ppdbList(w http.ResponseWriter, r *http.Request) {
 	out := []M{}
 	for rows.Next() {
 		var id, idSiswa int64
-		var no, nama, tempat, tgl, jk, alamat, asal, ortu, hp, email, status, catatan string
+		var no, tahun, nama, nisn, tempat, tgl, jk, alamat, asal, ortu, hp, status, catatan string
 		var dibuat time.Time
-		if err := rows.Scan(&id, &no, &nama, &tempat, &tgl, &jk, &alamat, &asal, &ortu, &hp, &email, &status, &catatan, &idSiswa, &dibuat); err != nil {
+		if err := rows.Scan(&id, &no, &tahun, &nama, &nisn, &tempat, &tgl, &jk, &alamat, &asal, &ortu, &hp, &status, &catatan, &idSiswa, &dibuat); err != nil {
 			serverError(w, err)
 			return
 		}
-		out = append(out, M{"id": id, "no_daftar": no, "nama": nama, "tempat_lahir": tempat, "tanggal_lahir": tgl[:10], "jenis_kelamin": jk, "alamat": alamat,
-			"asal_sekolah": asal, "nama_ortu": ortu, "nohp_ortu": hp, "email": email, "status": status, "catatan": catatan,
-			"id_siswa": nullableID(idSiswa), "dibuat": dibuat.Format(time.RFC3339)})
+		if len(tgl) >= 10 {
+			tgl = tgl[:10]
+		}
+		out = append(out, M{
+			"id":            id,
+			"no_daftar":     no,
+			"nomor":         no,
+			"tahun":         tahun,
+			"nama":          nama,
+			"nisn":          nisn,
+			"tempat_lahir":  tempat,
+			"tanggal_lahir": tgl,
+			"jenis_kelamin": jk,
+			"alamat":        alamat,
+			"asal_sekolah":  asal,
+			"nama_ortu":     ortu,
+			"nohp_ortu":     hp,
+			"hp_ortu":       hp,
+			"email":         "",
+			"status":        status,
+			"catatan":       catatan,
+			"id_siswa":      nullableID(idSiswa),
+			"dibuat":        dibuat.Format(time.RFC3339),
+		})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
@@ -358,7 +407,7 @@ func (a *App) ppdbJadikanSiswa(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 
 	var nama, tgl, alamat, hp, status, no string
-	err = tx.QueryRowContext(r.Context(), `SELECT nama, tanggal_lahir::text, COALESCE(alamat,'-'), COALESCE(nohp_ortu,'-'), status, COALESCE(no_daftar,'')
+	err = tx.QueryRowContext(r.Context(), `SELECT nama, COALESCE(tgl_lahir::text,''), COALESCE(alamat,'-'), COALESCE(hp_ortu,'-'), status, COALESCE(nomor,'')
 		FROM ppdb_pendaftar WHERE id = $1 FOR UPDATE`, id).Scan(&nama, &tgl, &alamat, &hp, &status, &no)
 	if errors.Is(err, sql.ErrNoRows) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
@@ -393,9 +442,12 @@ func (a *App) ppdbJadikanSiswa(w http.ResponseWriter, r *http.Request) {
 	if len([]rune(hp)) > 15 {
 		hp = string([]rune(hp)[:15])
 	}
+	if len(tgl) >= 10 {
+		tgl = tgl[:10]
+	}
 	var sid int64
 	if err = tx.QueryRowContext(r.Context(), `INSERT INTO siswa (nisn, nama_siswa, tgll_siswa, alamat, nohp_ortu, foto_siswa, id_kelas)
-		VALUES ($1,$2,$3::date,$4,$5,NULL,$6) RETURNING id_siswa`, in.NISN, nama, tgl[:10], alamat, hp, in.IDKelas).Scan(&sid); err != nil {
+		VALUES ($1,$2,$3::date,$4,$5,NULL,$6) RETURNING id_siswa`, in.NISN, nama, tgl, alamat, hp, in.IDKelas).Scan(&sid); err != nil {
 		serverError(w, err)
 		return
 	}

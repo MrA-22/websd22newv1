@@ -13,7 +13,7 @@ const folderAlbum = "Album"
 // GET /api/album — daftar album + sampul + jumlah foto.
 func (a *App) albumList(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.db.QueryContext(r.Context(), `SELECT a.id, a.judul, COALESCE(a.deskripsi,''), COALESCE(a.tanggal::text,''),
-		COALESCE(a.sampul, (SELECT f.file FROM album_foto f WHERE f.id_album = a.id ORDER BY f.id LIMIT 1), ''),
+		COALESCE((SELECT f.foto FROM album_foto f WHERE f.id_album = a.id ORDER BY f.id LIMIT 1), ''),
 		(SELECT COUNT(*) FROM album_foto f WHERE f.id_album = a.id)
 		FROM album a ORDER BY a.tanggal DESC NULLS LAST, a.id DESC`)
 	if err != nil {
@@ -30,7 +30,14 @@ func (a *App) albumList(w http.ResponseWriter, r *http.Request) {
 			serverError(w, err)
 			return
 		}
-		out = append(out, M{"id": id, "judul": judul, "deskripsi": desk, "tanggal": nullIfEmpty(tgl), "sampul_url": a.mediaURL(folderAlbum, sampul), "jumlah_foto": jml})
+		out = append(out, M{
+			"id":          id,
+			"judul":       judul,
+			"deskripsi":   desk,
+			"tanggal":     nullIfEmpty(tgl),
+			"sampul_url":  a.mediaURL(folderAlbum, sampul),
+			"jumlah_foto": jml,
+		})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
@@ -46,9 +53,9 @@ func (a *App) albumShow(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
 		return
 	}
-	var judul, desk, tgl, sampul string
-	err := a.db.QueryRowContext(r.Context(), `SELECT judul, COALESCE(deskripsi,''), COALESCE(tanggal::text,''), COALESCE(sampul,'') FROM album WHERE id = $1`, id).
-		Scan(&judul, &desk, &tgl, &sampul)
+	var judul, desk, tgl string
+	err := a.db.QueryRowContext(r.Context(), `SELECT judul, COALESCE(deskripsi,''), COALESCE(tanggal::text,'') FROM album WHERE id = $1`, id).
+		Scan(&judul, &desk, &tgl)
 	if errors.Is(err, sql.ErrNoRows) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
 		return
@@ -57,27 +64,39 @@ func (a *App) albumShow(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	rows, err := a.db.QueryContext(r.Context(), `SELECT id, file, COALESCE(keterangan,'') FROM album_foto WHERE id_album = $1 ORDER BY id`, id)
+	rows, err := a.db.QueryContext(r.Context(), `SELECT id, foto, COALESCE(keterangan,'') FROM album_foto WHERE id_album = $1 ORDER BY id`, id)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
 	defer rows.Close()
 	foto := []M{}
-	for rows.Next() {
+	for idx := 0; rows.Next(); idx++ {
 		var fid int64
 		var file, ket string
 		if err := rows.Scan(&fid, &file, &ket); err != nil {
 			serverError(w, err)
 			return
 		}
-		foto = append(foto, M{"id": fid, "url": a.mediaURL(folderAlbum, file), "file": file, "keterangan": ket, "sampul": file == sampul})
+		foto = append(foto, M{
+			"id":         fid,
+			"url":        a.mediaURL(folderAlbum, file),
+			"file":       file,
+			"keterangan": ket,
+			"sampul":     idx == 0,
+		})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, M{"id": id, "judul": judul, "deskripsi": desk, "tanggal": nullIfEmpty(tgl), "foto": foto})
+	writeJSON(w, http.StatusOK, M{
+		"id":        id,
+		"judul":     judul,
+		"deskripsi": desk,
+		"tanggal":   nullIfEmpty(tgl),
+		"foto":      foto,
+	})
 }
 
 type albumIn struct {
@@ -152,7 +171,7 @@ func (a *App) albumDelete(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
 		return
 	}
-	rows, err := a.db.QueryContext(r.Context(), `SELECT file FROM album_foto WHERE id_album = $1`, id)
+	rows, err := a.db.QueryContext(r.Context(), `SELECT foto FROM album_foto WHERE id_album = $1`, id)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -236,7 +255,7 @@ func (a *App) albumUpload(w http.ResponseWriter, r *http.Request) {
 			gagal = append(gagal, fh.Filename)
 			continue
 		}
-		if _, err := a.db.ExecContext(r.Context(), `INSERT INTO album_foto (id_album, file) VALUES ($1, $2)`, id, name); err != nil {
+		if _, err := a.db.ExecContext(r.Context(), `INSERT INTO album_foto (id_album, foto) VALUES ($1, $2)`, id, name); err != nil {
 			a.deleteImage(folderAlbum, name)
 			serverError(w, err)
 			return
@@ -256,7 +275,7 @@ func (a *App) albumFotoDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	var file string
 	var album int64
-	err := a.db.QueryRowContext(r.Context(), `DELETE FROM album_foto WHERE id = $1 RETURNING file, id_album`, id).Scan(&file, &album)
+	err := a.db.QueryRowContext(r.Context(), `DELETE FROM album_foto WHERE id = $1 RETURNING foto, id_album`, id).Scan(&file, &album)
 	if errors.Is(err, sql.ErrNoRows) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
 		return
@@ -265,7 +284,6 @@ func (a *App) albumFotoDelete(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	_, _ = a.db.ExecContext(r.Context(), `UPDATE album SET sampul = NULL WHERE id = $1 AND sampul = $2`, album, file)
 	a.deleteImage(folderAlbum, file)
 	a.catat(r, "hapus", "foto album", "id "+strconv.FormatInt(id, 10))
 	ok(w, "Foto dihapus", nil)
@@ -285,13 +303,12 @@ func (a *App) albumSampul(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnprocessableEntity, "Foto wajib dipilih.")
 		return
 	}
-	res, err := a.db.ExecContext(r.Context(), `UPDATE album SET sampul = (SELECT file FROM album_foto WHERE id = $1 AND id_album = $2) WHERE id = $2
-		AND EXISTS (SELECT 1 FROM album_foto WHERE id = $1 AND id_album = $2)`, in.IDFoto, id)
-	if err != nil {
+	var exists bool
+	if err := a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM album_foto WHERE id = $1 AND id_album = $2)`, in.IDFoto, id).Scan(&exists); err != nil {
 		serverError(w, err)
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if !exists {
 		fail(w, http.StatusUnprocessableEntity, "Foto tidak ditemukan di album ini.")
 		return
 	}
