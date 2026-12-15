@@ -1,4 +1,4 @@
-import { get, post, put, del, invalidate } from "./http"
+import { API_URL, ApiError, get, post, put, del, getSession, invalidate } from "./http"
 
 const afterWrite = (...prefixes) => (res) => {
   invalidate(...prefixes)
@@ -114,4 +114,21 @@ export const ubahStatusPpdb = (id, data) => put(`/ppdb/${id}`, data)
 export const jadikanSiswaPpdb = (id, data) => post(`/ppdb/${id}/jadikan-siswa`, data).then(afterWrite("/siswa", "/kelas", "/beranda", "/dashboard"))
 export const deletePpdb = (id) => del(`/ppdb/${id}`)
 export const simpanPengaturanPpdb = (data) => post("/ppdb/pengaturan", data)
+
+// ===== Berkas PPDB & keamanan login =====
+export const unggahBerkasPpdb = (formData) => post("/ppdb/berkas", formData, { timeout: 60000 })
+export const getBerkasPpdb = (id) => get(`/ppdb/${id}/berkas`, { ttl: 0, force: true })
+// Berkas berisi data pribadi: hanya bisa diambil dengan token admin, jadi diambil lewat fetch lalu dibuka sebagai blob.
+export async function ambilBerkasPpdb(id, jenis) {
+  const token = getSession()?.token
+  const res = await fetch(`${API_URL}/ppdb/${id}/berkas/${jenis}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store" })
+  if (!res.ok) {
+    let msg = "Gagal membuka berkas"
+    try { msg = (await res.json()).message || msg } catch { /* abaikan */ }
+    throw new ApiError(msg, res.status)
+  }
+  return { blob: await res.blob(), type: res.headers.get("Content-Type") || "" }
+}
+export const getAkunTerkunci = () => get("/akun-terkunci", { ttl: 0, force: true })
+export const bukaKunciAkun = (kunci) => post("/akun-terkunci/buka", { kunci })
 

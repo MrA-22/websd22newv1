@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { HiOutlineBookOpen, HiOutlineCalendar, HiOutlineOfficeBuilding, HiOutlinePlus, HiOutlineUserGroup, HiOutlineUsers } from "react-icons/hi"
-import { getDashboard, jadwalHariIni } from "../lib/api"
+import { getAkunTerkunci, getDashboard, jadwalHariIni } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { hhmm } from "../lib/format"
@@ -15,6 +15,8 @@ export default function AdminHome() {
   const { user } = useAuth()
   const dash = useQuery("/dashboard", getDashboard)
   const today = useQuery("/jadwal-hari-ini", () => jadwalHariIni(false))
+  const kunci = useQuery("/akun-terkunci", getAkunTerkunci)
+  const jumlahTerkunci = (kunci.data || []).filter((k) => k.terkunci).length
 
   const d = dash.data?.data
   const chart = (dash.data?.chart || []).map((k) => ({ label: k.kelas, total: k.total }))
@@ -31,6 +33,13 @@ export default function AdminHome() {
           <Button to="/addartikel" icon={HiOutlinePlus} size="sm" variant="secondary">Artikel</Button>
         </>}
       />
+
+      {jumlahTerkunci > 0 && (
+        <Link href="/logaktivitas" className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
+          <span><b>{jumlahTerkunci} akun terkunci</b> karena terlalu banyak gagal login.</span>
+          <span className="font-semibold">Lihat →</span>
+        </Link>
+      )}
 
       {dash.error && !dash.data ? <Card><ErrorState error={dash.error} onRetry={dash.refetch} /></Card> : (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

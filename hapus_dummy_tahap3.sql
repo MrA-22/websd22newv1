@@ -5,5 +5,6 @@ BEGIN;
 DELETE FROM kegiatan WHERE deskripsi LIKE '%[dummy]';
 DELETE FROM prestasi WHERE deskripsi LIKE '%[dummy]';
 DELETE FROM fasilitas WHERE deskripsi LIKE '%[dummy]';
+DELETE FROM ppdb_berkas WHERE id_pendaftar IN (SELECT id FROM ppdb_pendaftar WHERE nomor LIKE 'PPDB-DUMMY-%');
 DELETE FROM ppdb_pendaftar WHERE nomor LIKE 'PPDB-DUMMY-%';
 COMMIT;

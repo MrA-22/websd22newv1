@@ -83,6 +83,7 @@ func (a *App) routes() http.Handler {
 	login := newLimiter(10, time.Minute)
 	sandi := newLimiter(20, time.Minute)
 	ppdbLimit := newLimiter(6, time.Minute)
+	berkasLimit := newLimiter(24, time.Minute)
 	pub := func(h http.HandlerFunc) http.HandlerFunc { return publicCache(60, h) }
 	adminGuru := a.auth("admin", "guru")
 	admin := a.auth("admin")
@@ -159,11 +160,16 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/ppdb/info", a.ppdbInfoGet)
 	mux.HandleFunc("POST /api/ppdb/daftar", ppdbLimit.wrap(a.ppdbDaftar))
 	mux.HandleFunc("POST /api/ppdb/status", ppdbLimit.wrap(a.ppdbCekStatus))
+	mux.HandleFunc("POST /api/ppdb/berkas", berkasLimit.wrap(a.ppdbBerkasUnggah))
 	mux.HandleFunc("GET /api/ppdb", admin(a.ppdbList))
 	mux.HandleFunc("PUT /api/ppdb/{id}", admin(a.ppdbUbahStatus))
 	mux.HandleFunc("POST /api/ppdb/{id}/jadikan-siswa", admin(a.ppdbJadikanSiswa))
 	mux.HandleFunc("DELETE /api/ppdb/{id}", admin(a.ppdbDelete))
 	mux.HandleFunc("POST /api/ppdb/pengaturan", admin(a.ppdbPengaturan))
+	mux.HandleFunc("GET /api/ppdb/{id}/berkas", admin(a.ppdbBerkasList))
+	mux.HandleFunc("GET /api/ppdb/{id}/berkas/{jenis}", admin(a.ppdbBerkasLihat))
+	mux.HandleFunc("GET /api/akun-terkunci", admin(a.akunTerkunciList))
+	mux.HandleFunc("POST /api/akun-terkunci/buka", admin(a.akunBukaKunci))
 
 	mux.HandleFunc("GET /api/akun/admin", admin(a.akunAdminList))
 	mux.HandleFunc("POST /api/akun/admin", admin(a.akunAdminStore))
@@ -347,6 +353,26 @@ func (a *App) ensureSchema(ctx context.Context) {
 			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_ppdb_status ON ppdb_pendaftar (status, id DESC)`,
+		// Berkas PPDB disimpan privat di database (bukan folder /uploads yang publik)
+		`CREATE TABLE IF NOT EXISTS ppdb_berkas (
+			id BIGSERIAL PRIMARY KEY,
+			id_pendaftar BIGINT NOT NULL,
+			jenis TEXT NOT NULL,
+			nama_asli TEXT,
+			mime TEXT NOT NULL,
+			ukuran INT NOT NULL,
+			data BYTEA NOT NULL,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			UNIQUE (id_pendaftar, jenis)
+		)`,
+		// Pembatas percobaan login per akun
+		`CREATE TABLE IF NOT EXISTS percobaan_login (
+			kunci TEXT PRIMARY KEY,
+			gagal INT NOT NULL DEFAULT 0,
+			terakhir TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			terkunci_sampai TIMESTAMPTZ
+		)`,
+		`DELETE FROM percobaan_login WHERE terakhir < NOW() - INTERVAL '1 day'`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {

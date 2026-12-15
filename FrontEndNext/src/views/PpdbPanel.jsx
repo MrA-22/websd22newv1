@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from "react"
 import clsx from "clsx"
 import { HiOutlineChatAlt2, HiOutlineEye, HiOutlineTrash, HiOutlineUserAdd } from "react-icons/hi"
-import { deletePpdb, getKelas, getPpdbInfo, getPpdbList, jadikanSiswaPpdb, simpanPengaturanPpdb, ubahStatusPpdb } from "../lib/api"
+import { ambilBerkasPpdb, deletePpdb, getBerkasPpdb, getKelas, getPpdbInfo, getPpdbList, jadikanSiswaPpdb, simpanPengaturanPpdb, ubahStatusPpdb } from "../lib/api"
 import { useQuery } from "../lib/hooks"
 import { fieldErrors, tanggal, waLink } from "../lib/format"
-import { STATUS_PPDB } from "../lib/ppdb"
+import { STATUS_PPDB, ukuranFile } from "../lib/ppdb"
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, PageHeader, ResponsiveTable, Select, Textarea, useToast } from "../components/ui"
 
 const FILTER = [["semua", "Semua"], ["menunggu", "Menunggu"], ["diverifikasi", "Terverifikasi"], ["diterima", "Diterima"], ["ditolak", "Ditolak"], ["terdaftar", "Terdaftar"]]
@@ -71,6 +71,46 @@ export default function PpdbPanel() {
   const [errors, setErrors] = useState({})
   const [hapus, setHapus] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [berkas, setBerkas] = useState(null) // { daftar_berkas, berkas } milik pendaftar yang dibuka
+  const [membuka, setMembuka] = useState("")
+
+  // Muat daftar berkas saat detail pendaftar dibuka
+  useEffect(() => {
+    if (!detail) { setBerkas(null); return }
+    let alive = true
+    setBerkas(null)
+    getBerkasPpdb(detail.id).then((r) => alive && setBerkas(r)).catch(() => alive && setBerkas({ daftar_berkas: [], berkas: [], gagal: true }))
+    return () => { alive = false }
+  }, [detail?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Berkas hanya bisa diambil dengan token, jadi diunduh lewat fetch lalu dibuka sebagai blob.
+  const bukaBerkas = async (kode) => {
+    setMembuka(kode)
+    const win = window.open("", "_blank") // dibuka sinkron agar tidak diblokir pop-up
+    try {
+      const { blob, type } = await ambilBerkasPpdb(detail.id, kode)
+      const url = URL.createObjectURL(blob)
+      if (type.includes("pdf")) {
+        win?.close()
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `${kode}-${detail.nomor}.pdf`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+      } else if (win) {
+        win.location.href = url
+      } else {
+        window.location.href = url
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 120000)
+    } catch (err) {
+      win?.close()
+      toast.error(err.message)
+    } finally {
+      setMembuka("")
+    }
+  }
 
   const list = data || []
   const hitung = useMemo(() => {
@@ -145,6 +185,7 @@ export default function PpdbPanel() {
     { key: "nama", header: "Nama", render: (p) => <span className="font-semibold text-slate-900">{p.nama}</span> },
     { key: "asal", header: "Asal sekolah", render: (p) => p.asal_sekolah || <span className="text-slate-300">-</span> },
     { key: "dibuat", header: "Mendaftar", render: (p) => tanggal(p.dibuat) },
+    { key: "berkas", header: "Berkas", align: "center", render: (p) => (p.jumlah_berkas ? <Badge color="blue">{p.jumlah_berkas} file</Badge> : <span className="text-slate-300">-</span>) },
     { key: "status", header: "Status", render: (p) => <Badge color={STATUS_PPDB[p.status]?.color}>{STATUS_PPDB[p.status]?.label || p.status}</Badge> },
     { key: "aksi", header: "Aksi", render: (p) => <Button size="sm" variant="soft" icon={HiOutlineEye} onClick={() => buka(p)}>Detail</Button> },
   ]
@@ -209,6 +250,27 @@ export default function PpdbPanel() {
               {baris("Asal sekolah", detail.asal_sekolah)}
               {baris("Orang tua / wali", detail.nama_ortu)}
               {baris("No. HP", detail.hp_ortu)}
+            </div>
+            <div>
+              <p className="mb-1 text-sm font-semibold text-slate-800">Berkas pendukung</p>
+              {!berkas ? <p className="text-sm text-slate-400">Memuat...</p> : berkas.gagal ? <p className="text-sm text-red-600">Gagal memuat daftar berkas.</p> : (
+                <ul className="space-y-1.5">
+                  {berkas.daftar_berkas.map((b) => {
+                    const ada = berkas.berkas.find((x) => x.jenis === b.kode)
+                    return (
+                      <li key={b.kode} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="font-medium text-slate-800">{b.label}{!b.wajib && <span className="font-normal text-slate-400"> (opsional)</span>}</p>
+                          <p className={`truncate text-xs ${ada ? "text-emerald-600" : b.wajib ? "text-amber-600" : "text-slate-400"}`}>
+                            {ada ? `${ada.mime === "application/pdf" ? "PDF" : "Gambar"} · ${ukuranFile(ada.ukuran)} · ${ada.nama_asli}` : "Belum diunggah"}
+                          </p>
+                        </div>
+                        {ada && <Button size="sm" variant="soft" loading={membuka === b.kode} onClick={() => bukaBerkas(b.kode)}>{ada.mime === "application/pdf" ? "Unduh" : "Lihat"}</Button>}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
             </div>
             {waPesan(detail) && (
               <a href={waPesan(detail)} target="_blank" rel="noopener noreferrer"

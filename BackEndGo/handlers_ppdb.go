@@ -166,11 +166,16 @@ func (a *App) ppdbCekStatus(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnprocessableEntity, "Nomor pendaftaran dan tanggal lahir wajib diisi.")
 		return
 	}
+	if a.ppdbTerkunci(w, r, nomor) {
+		return
+	}
+	var id int64
 	var nama, status, catatan string
 	var dibuat time.Time
-	err := a.db.QueryRowContext(r.Context(), `SELECT nama, status, COALESCE(catatan,''), dibuat FROM ppdb_pendaftar
-		WHERE nomor = $1 AND tgl_lahir = $2::date`, nomor, tgl).Scan(&nama, &status, &catatan, &dibuat)
+	err := a.db.QueryRowContext(r.Context(), `SELECT id, nama, status, COALESCE(catatan,''), dibuat FROM ppdb_pendaftar
+		WHERE nomor = $1 AND tgl_lahir = $2::date`, nomor, tgl).Scan(&id, &nama, &status, &catatan, &dibuat)
 	if errors.Is(err, sql.ErrNoRows) {
+		a.ppdbGagal(r, nomor)
 		fail(w, http.StatusNotFound, "Data tidak ditemukan. Periksa kembali nomor pendaftaran dan tanggal lahir.")
 		return
 	}
@@ -178,13 +183,22 @@ func (a *App) ppdbCekStatus(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, M{"nomor": nomor, "nama": nama, "status": status, "catatan": catatan, "dibuat": dibuat.Format(time.RFC3339)})
+	a.resetGagalLogin(r.Context(), "ppdb:"+nomor)
+	berkas, err := a.daftarBerkasPendaftar(r, id)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, M{"nomor": nomor, "nama": nama, "status": status, "catatan": catatan, "dibuat": dibuat.Format(time.RFC3339),
+		"berkas": berkas, "daftar_berkas": daftarBerkasJSON(), "bisa_unggah": status != "ditolak" && status != "terdaftar"})
 }
 
 // GET /api/ppdb?status= — admin.
 func (a *App) ppdbList(w http.ResponseWriter, r *http.Request) {
 	q := `SELECT id, nomor, tahun, nama, COALESCE(nisn,''), tempat_lahir, to_char(tgl_lahir,'YYYY-MM-DD'), jenis_kelamin, alamat,
-		COALESCE(asal_sekolah,''), nama_ortu, hp_ortu, status, COALESCE(catatan,''), id_siswa, dibuat FROM ppdb_pendaftar`
+		COALESCE(asal_sekolah,''), nama_ortu, hp_ortu, status, COALESCE(catatan,''), id_siswa, dibuat,
+		(SELECT COUNT(*) FROM ppdb_berkas b WHERE b.id_pendaftar = ppdb_pendaftar.id) FROM ppdb_pendaftar`
 	var args []any
 	if s := strings.TrimSpace(r.URL.Query().Get("status")); s != "" {
 		q += ` WHERE status = $1`
@@ -205,13 +219,14 @@ func (a *App) ppdbList(w http.ResponseWriter, r *http.Request) {
 		var nomor, tahun, nama, nisn, tempat, tgl, jk, alamat, asal, ortu, hp, status, catatan string
 		var idSiswa sql.NullInt64
 		var dibuat time.Time
-		if err := rows.Scan(&id, &nomor, &tahun, &nama, &nisn, &tempat, &tgl, &jk, &alamat, &asal, &ortu, &hp, &status, &catatan, &idSiswa, &dibuat); err != nil {
+		var jmlBerkas int
+		if err := rows.Scan(&id, &nomor, &tahun, &nama, &nisn, &tempat, &tgl, &jk, &alamat, &asal, &ortu, &hp, &status, &catatan, &idSiswa, &dibuat, &jmlBerkas); err != nil {
 			serverError(w, err)
 			return
 		}
 		out = append(out, M{"id": id, "nomor": nomor, "tahun": tahun, "nama": nama, "nisn": nisn, "tempat_lahir": tempat, "tgl_lahir": tgl,
 			"jenis_kelamin": jk, "alamat": alamat, "asal_sekolah": asal, "nama_ortu": ortu, "hp_ortu": hp, "status": status,
-			"catatan": catatan, "id_siswa": nullableInt(idSiswa), "dibuat": dibuat.Format(time.RFC3339)})
+			"catatan": catatan, "id_siswa": nullableInt(idSiswa), "dibuat": dibuat.Format(time.RFC3339), "jumlah_berkas": jmlBerkas})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
@@ -357,6 +372,10 @@ func (a *App) ppdbDelete(w http.ResponseWriter, r *http.Request) {
 	id, valid := pathID(r)
 	if !valid {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
+		return
+	}
+	if _, err := a.db.ExecContext(r.Context(), `DELETE FROM ppdb_berkas WHERE id_pendaftar = $1`, id); err != nil {
+		serverError(w, err)
 		return
 	}
 	var nama string

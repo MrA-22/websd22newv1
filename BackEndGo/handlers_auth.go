@@ -78,14 +78,29 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	portal := "staff"
 	if orangTua {
-		a.loginOrangTua(w, r, in.Username, in.Password)
+		portal = "ortu"
+	}
+	kunci := kunciAkun(portal, in.Username)
+	sisa, err := a.akunTerkunci(r.Context(), kunci)
+	if err != nil {
+		serverError(w, err)
 		return
 	}
-	a.loginStaff(w, r, in.Username, in.Password)
+	if sisa > 0 {
+		kirimTerkunci(w, sisa)
+		return
+	}
+
+	if orangTua {
+		a.loginOrangTua(w, r, in.Username, in.Password, kunci)
+		return
+	}
+	a.loginStaff(w, r, in.Username, in.Password, kunci)
 }
 
-func (a *App) loginStaff(w http.ResponseWriter, r *http.Request, username, password string) {
+func (a *App) loginStaff(w http.ResponseWriter, r *http.Request, username, password, kunci string) {
 	ctx := r.Context()
 
 	var id int64
@@ -99,6 +114,7 @@ func (a *App) loginStaff(w http.ResponseWriter, r *http.Request, username, passw
 			}
 		}
 		if match {
+			a.resetGagalLogin(ctx, kunci)
 			a.loginOK(w, r, "admin", id, uname, M{"id": id, "username": uname})
 			return
 		}
@@ -147,22 +163,22 @@ func (a *App) loginStaff(w http.ResponseWriter, r *http.Request, username, passw
 			serverError(w, gerr)
 			return
 		}
+		a.resetGagalLogin(ctx, kunci)
 		a.loginOK(w, r, "guru", g.IDGuru, g.NamaGuru, g)
 		return
 	}
 
-	a.catatSebagai("-", username, r, "login gagal", "akun", "")
-	fail(w, http.StatusUnauthorized, "Username atau password salah.")
+	a.gagalLogin(w, r, kunci, username, "Username atau password salah.")
 }
 
-func (a *App) loginOrangTua(w http.ResponseWriter, r *http.Request, nisn, password string) {
+func (a *App) loginOrangTua(w http.ResponseWriter, r *http.Request, nisn, password, kunci string) {
 	s, err := a.siswaByNISN(r, nisn)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
 	if s == nil {
-		fail(w, http.StatusUnauthorized, "NISN atau sandi salah.")
+		a.gagalLogin(w, r, kunci, nisn, "NISN atau sandi salah.")
 		return
 	}
 
@@ -179,9 +195,10 @@ func (a *App) loginOrangTua(w http.ResponseWriter, r *http.Request, nisn, passwo
 		match = samePlain(defaultSandiSiswa(s.TglSiswa), password)
 	}
 	if !match {
-		fail(w, http.StatusUnauthorized, "NISN atau sandi salah.")
+		a.gagalLogin(w, r, kunci, nisn, "NISN atau sandi salah.")
 		return
 	}
+	a.resetGagalLogin(r.Context(), kunci)
 	a.loginOK(w, r, "siswa", s.IDSiswa, s.NamaSiswa, s)
 }
 
