@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { HiOutlinePencil, HiOutlinePlus, HiOutlineUpload, HiOutlineTrash, HiOutlineUserGroup } from "react-icons/hi"
+import { HiOutlinePencil, HiOutlinePlus, HiOutlineUpload, HiOutlineChatAlt2, HiOutlineTrash, HiOutlineUserGroup } from "react-icons/hi"
 import { addKelas, deleteSiswa, getKelas, getSiswa } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery, usePagination } from "../lib/hooks"
 import { tanggal, fieldErrors } from "../lib/format"
+import CatatanModal from "../components/CatatanModal"
 import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, Modal, PageHeader, Pagination, ResponsiveTable, SearchBox, useToast } from "../components/ui"
 
 export default function PanelSiswa() {
@@ -20,6 +21,7 @@ export default function PanelSiswa() {
   const [kelasId, setKelasId] = useState("")
   const [target, setTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [catatan, setCatatan] = useState(null)
   const [kelasOpen, setKelasOpen] = useState(false)
   const [namaKelas, setNamaKelas] = useState("")
   const [kelasError, setKelasError] = useState("")
@@ -86,6 +88,7 @@ export default function PanelSiswa() {
     { key: "nilai", header: "Nilai", render: (s) => <Badge color={s.sudah_nilai ? "green" : "slate"}>{s.sudah_nilai ? "Sudah" : "Belum"}</Badge> },
     { key: "actions", header: "Aksi", align: "right", render: (s) => (
       <div className="flex w-full justify-end gap-2">
+        <Button size="sm" variant="secondary" icon={HiOutlineChatAlt2} aria-label="Catatan" className="flex-1 md:flex-none" onClick={() => setCatatan(s)}>Catatan</Button>
         <Button to={`/ubahsiswa/${s.id_siswa}`} size="sm" variant="soft" icon={HiOutlinePencil} className="flex-1 md:flex-none">Edit</Button>
         {isAdmin && <Button size="sm" variant="danger" icon={HiOutlineTrash} className="flex-1 md:flex-none" onClick={() => setTarget(s)}>Hapus</Button>}
       </div>
@@ -131,6 +134,7 @@ export default function PanelSiswa() {
           </Modal>
         </>
       )}
+      {catatan && <CatatanModal siswa={catatan} onClose={() => setCatatan(null)} />}
     </>
   )
 }

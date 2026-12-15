@@ -8,8 +8,7 @@ import clsx from "clsx"
 import {
   HiOutlineBookOpen, HiOutlineCalendar, HiOutlineChartBar, HiOutlineHome, HiOutlineLogout,
   HiOutlineMenu, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineUserGroup, HiOutlineUsers, HiOutlineX,
-  HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone, HiOutlineTrendingUp, HiOutlineShieldCheck,
-  HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineClipboardList,
+  HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone, HiOutlineTrendingUp, HiOutlineShieldCheck, HiOutlinePhotograph, HiOutlineClipboardList, HiOutlineAcademicCap, HiOutlineDocumentDownload,
 } from "react-icons/hi"
 import { useAuth } from "../../lib/auth"
 import { getIdentitas, getJumlahNotifikasi } from "../../lib/api"
@@ -31,17 +30,18 @@ const MENUS = {
     ] },
     { section: "Konten & Pengaturan", items: [
       { to: "/pengumumanpanel", label: "Pengumuman", icon: HiOutlineSpeakerphone, match: ["/pengumumanpanel"] },
-      { to: "/artikelpanel", label: "Artikel", icon: HiOutlineNewspaper, match: ["/artikelpanel", "/addartikel", "/ubahartikel"] },
-      { to: "/latarsekolah", label: "Profil Sekolah", icon: HiOutlineOfficeBuilding, match: ["/latarsekolah"] },
-      { to: "/profilpanel", label: "Halaman Profil", icon: HiOutlineAcademicCap, match: ["/profilpanel"] },
       { to: "/kegiatanpanel", label: "Kalender Kegiatan", icon: HiOutlineCalendar, match: ["/kegiatanpanel"] },
       { to: "/albumpanel", label: "Album Galeri", icon: HiOutlinePhotograph, match: ["/albumpanel"] },
       { to: "/ppdbpanel", label: "PPDB Online", icon: HiOutlineClipboardList, match: ["/ppdbpanel"] },
+      { to: "/profilpanel", label: "Profil & Fasilitas", icon: HiOutlineAcademicCap, match: ["/profilpanel"] },
+      { to: "/artikelpanel", label: "Artikel", icon: HiOutlineNewspaper, match: ["/artikelpanel", "/addartikel", "/ubahartikel"] },
+      { to: "/latarsekolah", label: "Profil Sekolah", icon: HiOutlineOfficeBuilding, match: ["/latarsekolah"] },
     ] },
     { section: "Keamanan", items: [
       { to: "/akun", label: "Auth", icon: HiOutlineKey, match: ["/akun"] },
       { to: "/notifikasi", label: "Notifikasi", icon: HiOutlineBell, match: ["/notifikasi"], badge: true },
       { to: "/logaktivitas", label: "Log Aktivitas", icon: HiOutlineShieldCheck, match: ["/logaktivitas"] },
+      { to: "/eksporan", label: "Ekspor Data", icon: HiOutlineDocumentDownload, match: ["/eksporan"] },
     ] },
   ],
   guru: [
@@ -50,6 +50,7 @@ const MENUS = {
     ] },
     { section: "Data Sekolah", items: [
       { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
+      { to: "/jadwalguru", label: "Jadwal Mengajar", icon: HiOutlineCalendar, match: ["/jadwalguru"] },
       { to: "/absensi", label: "Absensi", icon: HiOutlineClipboardCheck, match: ["/absensi"] },
       { to: "/nilaispanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaispanel", "/addsnilai"] },
     ] },

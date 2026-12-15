@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"crypto/subtle"
 	"database/sql"
 	"net/http"
@@ -78,11 +79,28 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if orangTua {
-		a.loginOrangTua(w, r, in.Username, in.Password)
+	// Kunci sementara per (username + IP) setelah 5 kali gagal — melengkapi pembatas per-IP di rute
+	key := strings.ToLower(in.Username) + "|" + clientIP(r)
+	if sisa := a.lock.sisa(key); sisa > 0 {
+		menit := int(sisa.Minutes()) + 1
+		a.catatSebagai("-", in.Username, r, "login dikunci", "akun", "")
+		w.Header().Set("Retry-After", strconv.Itoa(int(sisa.Seconds())+1))
+		fail(w, http.StatusTooManyRequests, "Terlalu banyak percobaan gagal. Akun dikunci sementara, coba lagi dalam "+strconv.Itoa(menit)+" menit.")
 		return
 	}
-	a.loginStaff(w, r, in.Username, in.Password)
+
+	sw := &statusWriter{ResponseWriter: w}
+	if orangTua {
+		a.loginOrangTua(sw, r, in.Username, in.Password)
+	} else {
+		a.loginStaff(sw, r, in.Username, in.Password)
+	}
+	switch sw.status {
+	case http.StatusUnauthorized:
+		a.lock.gagal(key)
+	case http.StatusOK:
+		a.lock.reset(key)
+	}
 }
 
 func (a *App) loginStaff(w http.ResponseWriter, r *http.Request, username, password string) {

@@ -7,98 +7,63 @@ import (
 	"time"
 )
 
-// Kalender kegiatan sekolah. Publik membaca; admin menambah/mengubah/menghapus.
-
-var jenisKegiatan = map[string]bool{"kegiatan": true, "ujian": true, "libur": true, "rapat": true}
+var kategoriKegiatan = map[string]bool{"kegiatan": true, "libur": true, "ujian": true, "rapat": true}
 
 type kegiatanIn struct {
 	Judul     string `json:"judul"`
 	Deskripsi string `json:"deskripsi"`
-	Jenis     string `json:"jenis"`
-	Mulai     string `json:"mulai"`
-	Selesai   string `json:"selesai"`
 	Lokasi    string `json:"lokasi"`
+	Kategori  string `json:"kategori"`
+	Mulai     string `json:"tanggal_mulai"`
+	Selesai   string `json:"tanggal_selesai"`
 }
 
 func validateKegiatan(in *kegiatanIn) *validator {
 	v := newValidator()
-	in.Judul = v.required("judul", "Judul", stripTags(in.Judul))
-	v.max("judul", "Judul", in.Judul, 150)
-	in.Deskripsi = stripTags(in.Deskripsi)
-	v.max("deskripsi", "Deskripsi", in.Deskripsi, 1000)
-	in.Lokasi = stripTags(in.Lokasi)
-	v.max("lokasi", "Lokasi", in.Lokasi, 100)
-
-	in.Jenis = strings.ToLower(strings.TrimSpace(in.Jenis))
-	if in.Jenis == "" {
-		in.Jenis = "kegiatan"
-	}
-	if !jenisKegiatan[in.Jenis] {
-		v.add("jenis", "Jenis kegiatan tidak valid.")
-	}
-
-	in.Mulai = v.required("mulai", "Tanggal mulai", in.Mulai)
-	v.date("mulai", "Tanggal mulai", in.Mulai)
+	in.Judul = v.required("judul", "Judul", in.Judul)
+	in.Mulai = v.required("tanggal_mulai", "Tanggal mulai", in.Mulai)
+	v.max("judul", "Judul", in.Judul, 200)
+	v.max("deskripsi", "Deskripsi", in.Deskripsi, 2000)
+	v.max("lokasi", "Lokasi", in.Lokasi, 200)
+	v.date("tanggal_mulai", "Tanggal mulai", in.Mulai)
 	in.Selesai = strings.TrimSpace(in.Selesai)
-	v.date("selesai", "Tanggal selesai", in.Selesai)
-	if !v.bad() && in.Selesai != "" && in.Selesai < in.Mulai {
-		v.add("selesai", "Tanggal selesai tidak boleh sebelum tanggal mulai.")
+	v.date("tanggal_selesai", "Tanggal selesai", in.Selesai)
+	if in.Selesai != "" && in.Mulai != "" && in.Selesai < in.Mulai {
+		v.add("tanggal_selesai", "Tanggal selesai tidak boleh sebelum tanggal mulai.")
 	}
-	if in.Selesai == in.Mulai {
-		in.Selesai = ""
+	in.Kategori = strings.ToLower(strings.TrimSpace(in.Kategori))
+	if in.Kategori == "" {
+		in.Kategori = "kegiatan"
+	}
+	if !kategoriKegiatan[in.Kategori] {
+		v.add("kategori", "Kategori tidak valid.")
 	}
 	return v
 }
 
-// GET /api/kegiatan?bulan=2026-12  atau  ?mendatang=5 — publik.
+// GET /api/kegiatan — publik: kegiatan ±1 tahun. Admin (?semua=1): seluruh data.
 func (a *App) kegiatanList(w http.ResponseWriter, r *http.Request) {
-	const kolom = `SELECT id, judul, COALESCE(deskripsi,''), jenis, to_char(mulai,'YYYY-MM-DD'),
-		COALESCE(to_char(selesai,'YYYY-MM-DD'),''), COALESCE(lokasi,'') FROM kegiatan `
-
-	var q string
-	var args []any
-	if n := queryInt(r, "mendatang"); n > 0 {
-		if n > 20 {
-			n = 20
-		}
-		q = kolom + `WHERE COALESCE(selesai, mulai) >= $1::date ORDER BY mulai, id LIMIT ` + strconv.FormatInt(n, 10)
-		args = []any{a.hariIni()}
-	} else {
-		bulan := strings.TrimSpace(r.URL.Query().Get("bulan"))
-		var awal time.Time
-		if bulan == "" {
-			now := time.Now().In(a.loc)
-			awal = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-		} else {
-			t, err := time.Parse("2006-01", bulan)
-			if err != nil {
-				fail(w, http.StatusUnprocessableEntity, "Bulan tidak valid (format YYYY-MM).")
-				return
-			}
-			awal = t
-		}
-		akhir := awal.AddDate(0, 1, 0)
-		q = kolom + `WHERE mulai < $2::date AND COALESCE(selesai, mulai) >= $1::date ORDER BY mulai, id`
-		args = []any{awal.Format("2006-01-02"), akhir.Format("2006-01-02")}
+	where := ` WHERE COALESCE(tanggal_selesai, tanggal_mulai) >= CURRENT_DATE - 31 AND tanggal_mulai <= CURRENT_DATE + 400`
+	if c := a.optionalClaims(r); c != nil && c.Role == "admin" && r.URL.Query().Get("semua") != "" {
+		where = ""
 	}
-
-	rows, err := a.db.QueryContext(r.Context(), q, args...)
+	rows, err := a.db.QueryContext(r.Context(), `SELECT id, judul, COALESCE(deskripsi,''), tanggal_mulai::text, COALESCE(tanggal_selesai::text,''),
+		COALESCE(lokasi,''), kategori FROM kegiatan`+where+` ORDER BY tanggal_mulai, id LIMIT 1000`)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
 	defer rows.Close()
-
 	out := []M{}
 	for rows.Next() {
 		var id int64
-		var judul, desk, jenis, mulai, selesai, lokasi string
-		if err := rows.Scan(&id, &judul, &desk, &jenis, &mulai, &selesai, &lokasi); err != nil {
+		var judul, desk, mulai, selesai, lokasi, kat string
+		if err := rows.Scan(&id, &judul, &desk, &mulai, &selesai, &lokasi, &kat); err != nil {
 			serverError(w, err)
 			return
 		}
-		out = append(out, M{"id": id, "judul": judul, "deskripsi": desk, "jenis": jenis, "mulai": mulai,
-			"selesai": nullIfEmpty(selesai), "lokasi": lokasi})
+		out = append(out, M{"id": id, "judul": judul, "deskripsi": desk, "tanggal_mulai": mulai[:10],
+			"tanggal_selesai": nullIfEmpty(selesai), "lokasi": lokasi, "kategori": kat})
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
@@ -118,9 +83,8 @@ func (a *App) kegiatanStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var id int64
-	err := a.db.QueryRowContext(r.Context(), `INSERT INTO kegiatan (judul, deskripsi, jenis, mulai, selesai, lokasi)
-		VALUES ($1,$2,$3,$4::date,$5::date,$6) RETURNING id`,
-		in.Judul, nullIfEmpty(in.Deskripsi), in.Jenis, in.Mulai, nullIfEmpty(in.Selesai), nullIfEmpty(in.Lokasi)).Scan(&id)
+	err := a.db.QueryRowContext(r.Context(), `INSERT INTO kegiatan (judul, deskripsi, lokasi, kategori, tanggal_mulai, tanggal_selesai)
+		VALUES ($1,$2,$3,$4,$5::date,$6::date) RETURNING id`, in.Judul, nullIfEmpty(in.Deskripsi), nullIfEmpty(in.Lokasi), in.Kategori, in.Mulai, nullIfEmpty(in.Selesai)).Scan(&id)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -144,8 +108,8 @@ func (a *App) kegiatanUpdate(w http.ResponseWriter, r *http.Request) {
 		v.respond(w)
 		return
 	}
-	res, err := a.db.ExecContext(r.Context(), `UPDATE kegiatan SET judul=$1, deskripsi=$2, jenis=$3, mulai=$4::date, selesai=$5::date, lokasi=$6 WHERE id=$7`,
-		in.Judul, nullIfEmpty(in.Deskripsi), in.Jenis, in.Mulai, nullIfEmpty(in.Selesai), nullIfEmpty(in.Lokasi), id)
+	res, err := a.db.ExecContext(r.Context(), `UPDATE kegiatan SET judul=$1, deskripsi=$2, lokasi=$3, kategori=$4, tanggal_mulai=$5::date, tanggal_selesai=$6::date WHERE id=$7`,
+		in.Judul, nullIfEmpty(in.Deskripsi), nullIfEmpty(in.Lokasi), in.Kategori, in.Mulai, nullIfEmpty(in.Selesai), id)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -176,3 +140,5 @@ func (a *App) kegiatanDelete(w http.ResponseWriter, r *http.Request) {
 	a.catat(r, "hapus", "kegiatan", "id "+strconv.FormatInt(id, 10))
 	ok(w, "Kegiatan berhasil dihapus", nil)
 }
+
+var _ = time.Now

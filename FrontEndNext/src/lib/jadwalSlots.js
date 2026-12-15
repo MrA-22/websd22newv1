@@ -18,10 +18,12 @@ export function generateSlots(istirahatPerHari = 2) {
     const br = breaks.find((t) => t >= current && t < end)
 
     if (br !== undefined) {
-      // Pelajaran dipersingkat sampai jam istirahat (tidak ada jam kosong yang "hilang")
-      if (br - current >= 20) slots.push({ type: "mapel", jamMulai: fmt(current), jamSelesai: fmt(br) })
-      slots.push({ type: "istirahat", jamMulai: fmt(br), jamSelesai: fmt(br + JAM_ISTIRAHAT) })
-      current = br + JAM_ISTIRAHAT
+      // Pelajaran dipersingkat sampai jam istirahat. Bila sisanya < 20 menit, istirahat dimulai lebih awal
+      // supaya tidak ada celah waktu yang "hilang".
+      const mulai = br - current >= 20 ? br : current
+      if (mulai > current) slots.push({ type: "mapel", jamMulai: fmt(current), jamSelesai: fmt(mulai) })
+      slots.push({ type: "istirahat", jamMulai: fmt(mulai), jamSelesai: fmt(mulai + JAM_ISTIRAHAT) })
+      current = mulai + JAM_ISTIRAHAT
     } else {
       slots.push({ type: "mapel", jamMulai: fmt(current), jamSelesai: fmt(end) })
       current = end

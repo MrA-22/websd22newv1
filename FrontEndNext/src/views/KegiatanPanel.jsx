@@ -1,118 +1,95 @@
 "use client"
 
-import { useState } from "react"
-import { HiOutlineCalendar, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlinePencil, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi"
-import { addKegiatan, deleteKegiatan, updateKegiatan } from "../lib/api"
-import { bulanSekarang, geserBulan, hariIniStr, JENIS, namaBulan, rentangTanggal, useKegiatanBulan } from "../lib/kegiatan"
-import { fieldErrors } from "../lib/format"
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, PageHeader, Select, Skeleton, Textarea, useToast } from "../components/ui"
+import { useMemo, useState } from "react"
+import { HiOutlineCalendar, HiOutlinePencil, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi"
+import { addKegiatan, deleteKegiatan, getKegiatanSemua, updateKegiatan } from "../lib/api"
+import { useQuery } from "../lib/hooks"
+import { fieldErrors, tanggal } from "../lib/format"
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, Modal, PageHeader, ResponsiveTable, Select, Textarea, useToast } from "../components/ui"
+
+const KOSONG = { judul: "", deskripsi: "", lokasi: "", kategori: "kegiatan", tanggal_mulai: "", tanggal_selesai: "" }
+const KAT = { kegiatan: ["blue", "Kegiatan"], libur: ["red", "Libur"], ujian: ["amber", "Ujian"], rapat: ["indigo", "Rapat"] }
 
 export default function KegiatanPanel() {
   const toast = useToast()
-  const [bulan, setBulan] = useState(bulanSekarang())
-  const [reload, setReload] = useState(0)
-  const { data, loading, error } = useKegiatanBulan(bulan, reload)
+  const { data, loading, error, refetch, setData } = useQuery("/kegiatan?semua=1", getKegiatanSemua)
   const [form, setForm] = useState(null)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [hapus, setHapus] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
-  const buka = (e) => {
-    setErrors({})
-    setForm(e
-      ? { id: e.id, judul: e.judul, jenis: e.jenis, mulai: e.mulai, selesai: e.selesai || "", lokasi: e.lokasi || "", deskripsi: e.deskripsi || "" }
-      : { judul: "", jenis: "kegiatan", mulai: bulan === bulanSekarang() ? hariIniStr() : `${bulan}-01`, selesai: "", lokasi: "", deskripsi: "" })
-  }
+  const rows = useMemo(() => [...(data || [])].sort((a, b) => (a.tanggal_mulai < b.tanggal_mulai ? 1 : -1)), [data])
+  const buka = (k) => { setErrors({}); setForm(k ? { ...k, tanggal_selesai: k.tanggal_selesai || "", deskripsi: k.deskripsi || "", lokasi: k.lokasi || "" } : { ...KOSONG }) }
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const simpan = async () => {
     setSaving(true)
     setErrors({})
     try {
-      const body = { judul: form.judul, jenis: form.jenis, mulai: form.mulai, selesai: form.selesai, lokasi: form.lokasi, deskripsi: form.deskripsi }
+      const body = { judul: form.judul, deskripsi: form.deskripsi, lokasi: form.lokasi, kategori: form.kategori, tanggal_mulai: form.tanggal_mulai, tanggal_selesai: form.tanggal_selesai }
       await (form.id ? updateKegiatan(form.id, body) : addKegiatan(body))
       toast.success(form.id ? "Kegiatan diperbarui" : "Kegiatan ditambahkan")
       setForm(null)
-      setReload((n) => n + 1)
+      refetch()
     } catch (err) {
       setErrors(fieldErrors(err))
       toast.error(err.message)
-    } finally {
-      setSaving(false)
-    }
+    } finally { setSaving(false) }
   }
 
   const hapusItem = async () => {
     setBusy(true)
     try {
       await deleteKegiatan(hapus.id)
+      setData((d) => d.filter((x) => x.id !== hapus.id))
       toast.success("Kegiatan dihapus")
       setHapus(null)
-      setReload((n) => n + 1)
     } catch (err) { toast.error(err.message) } finally { setBusy(false) }
   }
 
+  const kolom = [
+    { key: "judul", header: "Kegiatan", primary: true, render: (k) => <div><p className="font-semibold text-slate-900">{k.judul}</p>{k.lokasi && <p className="text-xs text-slate-500">{k.lokasi}</p>}</div> },
+    { key: "kategori", header: "Kategori", render: (k) => <Badge color={KAT[k.kategori]?.[0]}>{KAT[k.kategori]?.[1] || k.kategori}</Badge> },
+    { key: "tgl", header: "Tanggal", render: (k) => <span className="whitespace-nowrap">{tanggal(k.tanggal_mulai)}{k.tanggal_selesai ? ` – ${tanggal(k.tanggal_selesai)}` : ""}</span> },
+    { key: "actions", header: "Aksi", align: "right", render: (k) => (
+      <div className="flex w-full justify-end gap-2">
+        <Button size="sm" variant="soft" icon={HiOutlinePencil} className="flex-1 md:flex-none" onClick={() => buka(k)}>Edit</Button>
+        <Button size="sm" variant="danger" icon={HiOutlineTrash} className="flex-1 md:flex-none" onClick={() => setHapus(k)}>Hapus</Button>
+      </div>
+    ) },
+  ]
+
   return (
     <>
-      <PageHeader title="Kalender Kegiatan" subtitle="Tampil di halaman Kalender untuk pengunjung"
+      <PageHeader title="Kalender Kegiatan" subtitle="Agenda, ujian, rapat, dan libur — tampil di kalender publik dan beranda"
         actions={<Button size="sm" icon={HiOutlinePlus} onClick={() => buka(null)}>Tambah Kegiatan</Button>} />
 
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <Button variant="secondary" size="sm" icon={HiOutlineChevronLeft} onClick={() => setBulan(geserBulan(bulan, -1))} aria-label="Bulan sebelumnya" />
-        <h2 className="text-lg font-bold capitalize text-slate-900">{namaBulan(bulan)}</h2>
-        <Button variant="secondary" size="sm" icon={HiOutlineChevronRight} onClick={() => setBulan(geserBulan(bulan, 1))} aria-label="Bulan berikutnya" />
-      </div>
-
-      {error ? <Card><ErrorState error={error} onRetry={() => setReload((n) => n + 1)} /></Card> : loading ? (
-        <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}</div>
-      ) : !data?.length ? (
-        <Card><EmptyState icon={HiOutlineCalendar} title="Belum ada kegiatan bulan ini" action={<Button size="sm" onClick={() => buka(null)}>Tambah kegiatan</Button>} /></Card>
-      ) : (
-        <ul className="space-y-3">
-          {data.map((e) => (
-            <li key={e.id}>
-              <Card className="p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-semibold text-slate-900">{e.judul}</h3>
-                      <Badge color={JENIS[e.jenis]?.color}>{JENIS[e.jenis]?.label || e.jenis}</Badge>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-600">{rentangTanggal(e)}{e.lokasi ? ` · ${e.lokasi}` : ""}</p>
-                    {e.deskripsi && <p className="mt-1 line-clamp-2 text-sm text-slate-500">{e.deskripsi}</p>}
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <Button size="sm" variant="soft" icon={HiOutlinePencil} onClick={() => buka(e)}>Edit</Button>
-                    <Button size="sm" variant="danger" icon={HiOutlineTrash} onClick={() => setHapus(e)}>Hapus</Button>
-                  </div>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
+      {error && !data ? <ErrorState error={error} onRetry={refetch} /> : (
+        <ResponsiveTable columns={kolom} rows={rows} rowKey={(k) => k.id} loading={loading && !data}
+          empty={<EmptyState icon={HiOutlineCalendar} title="Belum ada kegiatan" action={<Button size="sm" onClick={() => buka(null)}>Tambah kegiatan</Button>} />} />
       )}
 
-      <Modal open={!!form} onClose={() => !saving && setForm(null)} title={form?.id ? "Ubah Kegiatan" : "Tambah Kegiatan"}
-        footer={<><Button variant="secondary" onClick={() => setForm(null)} disabled={saving}>Batal</Button><Button onClick={simpan} loading={saving}>Simpan</Button></>}>
+      <Modal open={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Kegiatan" : "Tambah Kegiatan"}
+        footer={<><Button variant="secondary" onClick={() => setForm(null)}>Batal</Button><Button onClick={simpan} loading={saving}>Simpan</Button></>}>
         {form && (
           <div className="space-y-4">
-            <Input label="Judul" required value={form.judul} onChange={set("judul")} error={errors.judul} maxLength={150} />
-            <Select label="Jenis" value={form.jenis} onChange={set("jenis")} error={errors.jenis}>
-              {Object.entries(JENIS).map(([k, j]) => <option key={k} value={k}>{j.label}</option>)}
-            </Select>
+            <Input label="Judul" required value={form.judul} onChange={set("judul")} error={errors.judul} />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Tanggal mulai" type="date" required value={form.mulai} onChange={set("mulai")} error={errors.mulai} />
-              <Input label="Tanggal selesai (opsional)" type="date" value={form.selesai} min={form.mulai} onChange={set("selesai")} error={errors.selesai} />
+              <Input label="Tanggal mulai" required type="date" value={form.tanggal_mulai} onChange={set("tanggal_mulai")} error={errors.tanggal_mulai} />
+              <Input label="Tanggal selesai (opsional)" type="date" value={form.tanggal_selesai} onChange={set("tanggal_selesai")} error={errors.tanggal_selesai} />
+              <Select label="Kategori" value={form.kategori} onChange={set("kategori")} error={errors.kategori}>
+                {Object.entries(KAT).map(([k, v]) => <option key={k} value={k}>{v[1]}</option>)}
+              </Select>
+              <Input label="Lokasi (opsional)" value={form.lokasi} onChange={set("lokasi")} error={errors.lokasi} />
             </div>
-            <Input label="Lokasi (opsional)" value={form.lokasi} onChange={set("lokasi")} error={errors.lokasi} maxLength={100} />
-            <Textarea label="Keterangan (opsional)" rows={3} value={form.deskripsi} onChange={set("deskripsi")} error={errors.deskripsi} maxLength={1000} />
+            <Textarea label="Deskripsi (opsional)" rows={3} value={form.deskripsi} onChange={set("deskripsi")} error={errors.deskripsi} />
           </div>
         )}
       </Modal>
 
       <ConfirmDialog open={!!hapus} onClose={() => setHapus(null)} onConfirm={hapusItem} loading={busy}
-        title="Hapus kegiatan?" message={<>Kegiatan <b>{hapus?.judul}</b> akan dihapus permanen.</>} />
+        title="Hapus kegiatan?" message={<>Kegiatan <b>{hapus?.judul}</b> akan dihapus dari kalender.</>} />
     </>
   )
 }

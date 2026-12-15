@@ -1,36 +1,38 @@
-# Pembaruan tahap 3 (kumulatif — sudah termasuk tahap 1, tahap 2, dan pembaruan guru/jadwal)
+# Pembaruan tahap 4 (kumulatif — sudah termasuk tahap 1–3 dan pembaruan guru/jadwal)
 
 Ekstrak ke folder `web-sd22` dan timpa file yang sama. Hanya file yang berubah/baru yang disertakan.
 
 ## Menjalankan
-1. `cd BackEndGo` → `go run .` (tabel baru dibuat otomatis: `kegiatan`, `album`, `album_foto`, `prestasi`, `fasilitas`, `ppdb_pendaftar`).
+1. `cd BackEndGo` → `go run .` (tabel baru `catatan_siswa` dibuat otomatis).
 2. `cd FrontEndNext` → `npm run dev` (tidak ada dependensi baru).
-3. Data dummy (Supabase SQL Editor), urut: `seed_dummy.sql` → `_tahap1` → `_tahap2` → `seed_dummy_tahap3.sql`.
-   `hapus_dummy.sql` membersihkan semuanya (termasuk tahap 3).
+3. Data dummy (Supabase SQL Editor), urut: `seed_dummy.sql` → `_tahap1` → `_tahap2` → `_tahap3` → `seed_dummy_tahap4.sql`.
+4. Tes otomatis:
+   - Frontend: `cd FrontEndNext` → `npm test` (butuh Node 20.19+ / 22+). **Sudah saya jalankan: 7 tes lulus.**
+   - Backend: `cd BackEndGo` → `go test ./...` (belum bisa saya jalankan — tidak ada Go di lingkungan saya).
 
-## Halaman publik baru
-- **/profil** — visi, misi (daftar bernomor otomatis dari satu baris per poin), sejarah, prestasi, fasilitas. Dirender di server (cepat & SEO).
-- **/kalender** — kalender bulanan (Senin–Minggu), titik berwarna per kategori (kegiatan, libur, ujian, rapat), klik tanggal
-  untuk melihat agenda, serta daftar "agenda bulan ini". Nyaman di HP.
-- **/galery** kini menampilkan **album kegiatan** di atas; **/album/[id]** menampilkan foto dengan lightbox.
-- **/ppdb** — informasi + formulir pendaftaran + tab *Cek Status* (nomor pendaftaran + tanggal lahir).
-  Pendaftaran otomatis ditutup bila saklar admin mati atau di luar periode. Pembatasan 8 permintaan/jam per IP,
-  deteksi pendaftar ganda (nama + tanggal lahir), validasi usia 4–15 tahun.
-- Beranda: spanduk "PPDB dibuka" (hanya saat dibuka) dan **Agenda Terdekat**. Navbar & footer memuat tautan baru
-  (menu burger kini aktif sampai lebar layar laptop kecil agar muat).
+## Yang baru
+**Keamanan login** — setelah 5 kali gagal untuk kombinasi (username + alamat IP), login dikunci 15 menit dengan pesan
+"coba lagi dalam N menit"; kunci dicatat di Log Aktivitas dan terbuka otomatis setelah login berhasil/waktu habis.
+Melengkapi pembatas 10 percobaan/menit per IP yang sudah ada.
 
-## Menu admin baru
-- **Kalender Kegiatan** — tambah/ubah/hapus agenda (rentang tanggal, kategori, lokasi).
-- **Album Galeri** — buat album, unggah hingga 12 foto sekaligus (otomatis diperkecil), jadikan sampul, hapus foto.
-- **PPDB Online** — saklar buka/tutup + periode + informasi; daftar pendaftar dengan Terima/Tolak (+ catatan yang terlihat
-  oleh orang tua), tautan WhatsApp ke orang tua, dan **Jadikan siswa** (isi NISN & kelas → otomatis masuk Data Siswa).
-- **Profil & Fasilitas** — visi/misi/sejarah, prestasi, dan fasilitas (dengan foto).
-- Semua tindakan di atas tercatat di Log Aktivitas.
+**Ekspor Data (CSV)** — menu *Ekspor Data* (admin): siswa, guru (tanpa sandi), nilai (+ Tugas/UTS/UAS), absensi per bulan,
+pendaftar PPDB, dan log aktivitas. File berpenanda UTF-8 agar benar di Excel, dan sel yang diawali = + - @ diberi awalan `'`
+supaya tidak dieksekusi sebagai rumus. Setiap unduhan tercatat di log.
+
+**Jadwal mingguan** — guru: menu *Jadwal Mengajar* (jadwal seluruh kelas yang ia ajar, hari ini disorot);
+orang tua: bagian *Jadwal Pelajaran Kelas* di portal (dapat dilipat).
+
+**Catatan wali kelas** — tombol *Catatan* di Data Siswa (admin & guru, guru hanya untuk kelas yang ia ajar). Catatan tampil di
+portal orang tua. Guru dapat menghapus catatannya sendiri; admin dapat menghapus semuanya.
+
+**PWA** — situs dapat dipasang ke layar utama HP (manifest + ikon sekolah). Belum ada mode offline.
+
+**Perbaikan bug (ditemukan oleh tes otomatis)** — pembagi jam pelajaran dengan 3 kali istirahat sebelumnya menyisakan celah 2 menit;
+kini selalu berurutan tanpa celah.
 
 ## Catatan jujur
-- Belum dikompilasi/dijalankan oleh saya (tidak ada Go & Next di lingkungan saya). Kirim pesan error bila ada.
-- Pemberitahuan ke pendaftar lewat WhatsApp/email otomatis TIDAK ada (butuh layanan pihak ketiga); admin menghubungi manual
-  lewat tautan WhatsApp di daftar pendaftar.
-- Album dummy tidak dibuat karena butuh file foto; buat lewat menu Album Galeri.
-- Pendaftar PPDB belum memiliki NISN; NISN diisi admin saat menekan "Jadikan siswa".
-- Foto unggahan disimpan sebagai JPEG yang diperkecil (Go standar tidak punya encoder WebP).
+- Go & Next belum pernah dikompilasi/dijalankan oleh saya; hanya sintaks JSX, impor, ikon, dan 7 tes JS yang terverifikasi.
+- Berkas PPDB (akta/KK) sengaja belum diunggah lewat formulir: dokumen sensitif butuh penyimpanan privat dengan akses terbatas;
+  disk gratis di hosting biasanya terhapus saat restart dan folder uploads bersifat publik.
+- Penguncian login berbasis memori server: terhapus saat server restart dan tidak dibagi antar-instance bila nanti memakai
+  lebih dari satu server.

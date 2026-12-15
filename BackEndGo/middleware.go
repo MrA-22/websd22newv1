@@ -91,7 +91,7 @@ func (a *App) cors(next http.Handler) http.Handler {
 				w.Header().Add("Vary", "Origin")
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept")
-				w.Header().Set("Access-Control-Expose-Headers", "ETag")
+				w.Header().Set("Access-Control-Expose-Headers", "ETag, Content-Disposition")
 				w.Header().Set("Access-Control-Max-Age", "86400") // preflight di-cache 24 jam
 			}
 		}
@@ -257,4 +257,83 @@ func (l *limiter) wrap(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	}
+}
+
+// ---------------- penguncian akun setelah banyak login gagal ----------------
+
+type lockEntry struct {
+	fails int
+	first time.Time
+	until time.Time
+}
+
+// lockout: setelah `max` kegagalan dalam `window`, kunci (username+IP) selama `lockFor`.
+type lockout struct {
+	mu      sync.Mutex
+	m       map[string]*lockEntry
+	max     int
+	window  time.Duration
+	lockFor time.Duration
+}
+
+func newLockout(max int, window, lockFor time.Duration) *lockout {
+	return &lockout{m: map[string]*lockEntry{}, max: max, window: window, lockFor: lockFor}
+}
+
+// sisa mengembalikan sisa waktu kunci (0 bila tidak terkunci).
+func (l *lockout) sisa(key string) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if e, found := l.m[key]; found && time.Now().Before(e.until) {
+		return time.Until(e.until)
+	}
+	return 0
+}
+
+func (l *lockout) gagal(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	e, found := l.m[key]
+	if !found || now.Sub(e.first) > l.window {
+		e = &lockEntry{first: now}
+		l.m[key] = e
+	}
+	e.fails++
+	if e.fails >= l.max {
+		e.until = now.Add(l.lockFor)
+		e.fails = 0
+		e.first = now
+	}
+	if len(l.m) > 5000 {
+		for k, v := range l.m {
+			if now.After(v.until) && now.Sub(v.first) > l.window {
+				delete(l.m, k)
+			}
+		}
+	}
+}
+
+func (l *lockout) reset(key string) {
+	l.mu.Lock()
+	delete(l.m, key)
+	l.mu.Unlock()
+}
+
+// statusWriter mencatat kode status yang dikirim handler.
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusWriter) WriteHeader(code int) {
+	s.status = code
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusWriter) Write(b []byte) (int, error) {
+	if s.status == 0 {
+		s.status = http.StatusOK
+	}
+	return s.ResponseWriter.Write(b)
 }
