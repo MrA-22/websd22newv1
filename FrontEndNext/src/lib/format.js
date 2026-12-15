@@ -2,10 +2,7 @@ export const HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
 
 export function tanggal(value, opts = { day: "2-digit", month: "long", year: "numeric" }) {
   if (!value) return "-"
-  const v = String(value)
-  // Tanggal murni (YYYY-MM-DD) dibaca sebagai tanggal lokal agar tidak bergeser sehari di zona waktu lain
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)
-  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(v.replace(" ", "T"))
+  const d = new Date(String(value).replace(" ", "T"))
   return isNaN(d) ? "-" : d.toLocaleDateString("id-ID", opts)
 }
 

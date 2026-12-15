@@ -14,9 +14,9 @@ import { Skeleton } from "../ui"
 const LINKS = [
   { to: "/", label: "Beranda", end: true },
   { to: "/profil", label: "Profil" },
-  { to: "/kalender", label: "Kalender" },
   { to: "/artikel", label: "Artikel" },
   { to: "/galery", label: "Galeri" },
+  { to: "/kalender", label: "Kalender" },
   { to: "/ppdb", label: "PPDB" },
   { to: "/contact", label: "Kontak" },
 ]

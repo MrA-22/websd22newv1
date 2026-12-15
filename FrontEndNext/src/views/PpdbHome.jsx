@@ -44,10 +44,10 @@ function FormDaftar({ onSukses }) {
           <option value="L">Laki-laki</option>
           <option value="P">Perempuan</option>
         </Select>
-        <Input label="NISN (Dari Sekolah Sebelumnya)" value={f.nisn} onChange={set("nisn")} error={errors.nisn} maxLength={20} inputMode="numeric" />
+        <Input label="NISN (jika sudah punya)" value={f.nisn} onChange={set("nisn")} error={errors.nisn} maxLength={20} inputMode="numeric" />
       </div>
       <Textarea label="Alamat" required rows={3} value={f.alamat} onChange={set("alamat")} error={errors.alamat} maxLength={300} />
-      <Input label="Asal sekolah" value={f.asal_sekolah} onChange={set("asal_sekolah")} error={errors.asal_sekolah} maxLength={100} />
+      <Input label="Asal sekolah / TK (jika ada)" value={f.asal_sekolah} onChange={set("asal_sekolah")} error={errors.asal_sekolah} maxLength={100} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label="Nama orang tua / wali" required value={f.nama_ortu} onChange={set("nama_ortu")} error={errors.nama_ortu} maxLength={100} />
         <Input label="No. HP / WhatsApp orang tua" type="tel" required value={f.hp_ortu} onChange={set("hp_ortu")} error={errors.hp_ortu} maxLength={20} inputMode="tel" />

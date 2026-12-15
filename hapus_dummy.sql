@@ -3,14 +3,9 @@ BEGIN;
 -- Tabel tahap 1 (absensi & pengumuman) hanya dibersihkan bila sudah ada
 DO $$
 BEGIN
-  IF to_regclass('catatan_siswa') IS NOT NULL THEN DELETE FROM catatan_siswa WHERE dibuat_oleh = 'Data dummy'; END IF;
   IF to_regclass('absensi_harian') IS NOT NULL THEN
     DELETE FROM absensi_harian WHERE id_siswa IN (SELECT id_siswa FROM siswa WHERE nisn LIKE '9000%');
   END IF;
-  IF to_regclass('kegiatan') IS NOT NULL THEN DELETE FROM kegiatan WHERE deskripsi LIKE '[dummy]%'; END IF;
-  IF to_regclass('prestasi') IS NOT NULL THEN DELETE FROM prestasi WHERE deskripsi LIKE '[dummy]%'; END IF;
-  IF to_regclass('fasilitas') IS NOT NULL THEN DELETE FROM fasilitas WHERE deskripsi LIKE '[dummy]%'; END IF;
-  IF to_regclass('ppdb_pendaftar') IS NOT NULL THEN DELETE FROM ppdb_pendaftar WHERE alamat LIKE '[dummy]%'; END IF;
   IF to_regclass('pengumuman') IS NOT NULL THEN
     DELETE FROM pengumuman WHERE dibuat_oleh = 'Data dummy';
   END IF;

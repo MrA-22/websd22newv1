@@ -2,8 +2,7 @@
 
 import { useState } from "react"
 import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar, HiOutlineDocumentDownload, HiOutlineClipboardCheck } from "react-icons/hi"
-import { getAbsensiSaya, getCatatanSaya, getIdentitas, getJadwalSaya, getSiswaSaya } from "../lib/api"
-import JadwalMingguan from "../components/JadwalMingguan"
+import { getAbsensiSaya, getIdentitas, getSiswaSaya } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { nilaiColor, tanggal } from "../lib/format"
@@ -15,8 +14,6 @@ export default function OrangTua() {
   // Hanya data anak sendiri (bukan seluruh siswa) → cepat & aman
   const { data, loading, error, refetch } = useQuery("/siswa-saya", getSiswaSaya)
   const absensi = useQuery("/absensi-saya", () => getAbsensiSaya())
-  const jadwal = useQuery("/jadwal-saya", getJadwalSaya)
-  const catatan = useQuery("/catatan-saya", getCatatanSaya)
   const toast = useToast()
   const [unduh, setUnduh] = useState(false)
 
@@ -114,20 +111,6 @@ export default function OrangTua() {
         )}
       </Card>
 
-      {catatan.data?.length > 0 && (
-        <Card className="p-4 sm:p-5">
-          <h2 className="mb-3 font-bold text-slate-900">Catatan Wali Kelas</h2>
-          <ul className="space-y-3">
-            {catatan.data.slice(0, 5).map((c) => (
-              <li key={c.id} className="rounded-xl bg-blue-50/60 p-3">
-                <p className="whitespace-pre-line break-words text-sm text-slate-700">{c.isi}</p>
-                <p className="mt-1.5 text-xs text-slate-400">{c.dibuat_oleh} · {tanggal(c.dibuat)}</p>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
       <Card className="overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-bold text-slate-900">Nilai Mata Pelajaran</h2></div>
         {loading && !data ? (
@@ -157,13 +140,6 @@ export default function OrangTua() {
           </ul>
         )}
       </Card>
-
-      <details className="group">
-        <summary className="card cursor-pointer list-none px-5 py-4 font-bold text-slate-900 marker:hidden">
-          Jadwal Pelajaran Kelas <span className="ml-1 text-sm font-medium text-blue-600 group-open:hidden">(tampilkan)</span>
-        </summary>
-        <div className="mt-3"><JadwalMingguan data={jadwal.data?.data} hariIni={jadwal.data?.hari} /></div>
-      </details>
     </div>
   )
 }

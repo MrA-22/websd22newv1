@@ -136,37 +136,6 @@ export function get(path, { query, ttl = 30000, force = false, signal } = {}) {
   return p
 }
 
-export const post = (path, body) => send(path, { method: "POST", body })
+export const post = (path, body, opts) => send(path, { method: "POST", body, ...opts })
 export const put = (path, body) => send(path, { method: "PUT", body })
 export const del = (path) => send(path, { method: "DELETE" })
-
-/** Unduh file (mis. CSV) dengan token login; nama file diambil dari header Content-Disposition. */
-export async function unduh(path, query, namaDefault = "data.csv") {
-  const url = new URL(API_URL + path)
-  if (query) Object.entries(query).forEach(([k, v]) => v != null && v !== "" && url.searchParams.set(k, v))
-  const headers = {}
-  const session = getSession()
-  if (session?.token) headers.Authorization = `Bearer ${session.token}`
-
-  let res
-  try {
-    res = await fetch(url, { headers })
-  } catch {
-    throw new ApiError("Tidak dapat terhubung ke server. Periksa koneksi internet.", 0)
-  }
-  if (!res.ok) {
-    let msg = `Gagal mengunduh (${res.status})`
-    try { msg = (await res.json())?.message || msg } catch { /* bukan JSON */ }
-    throw new ApiError(msg, res.status)
-  }
-  const blob = await res.blob()
-  const nama = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") || "")?.[1] || namaDefault
-  const a = document.createElement("a")
-  a.href = URL.createObjectURL(blob)
-  a.download = nama
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500)
-  return nama
-}
