@@ -5,8 +5,8 @@ import "./globals.css"
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" })
 
 export const metadata = {
-  title: { default: "SMA NEGER R1", template: "%s · SMA NEGER R1" },
-  description: "Website resmi SMA NEGER R1: profil sekolah, artikel, galeri, dan informasi akademik.",
+  title: { default: "SMA NEGERI R1", template: "%s · SMA NEGERI R1" },
+  description: "Website resmi SMA NEGERI R1: profil sekolah, artikel, galeri, dan informasi akademik.",
   icons: { icon: "/tutwuri.ico" },
 }
 
