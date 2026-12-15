@@ -169,6 +169,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/ppdb/{id}/berkas", admin(a.ppdbBerkasList))
 	mux.HandleFunc("GET /api/ppdb/{id}/berkas/{jenis}", admin(a.ppdbBerkasLihat))
 	mux.HandleFunc("GET /api/akun-terkunci", admin(a.akunTerkunciList))
+	mux.HandleFunc("GET /api/wa/status", admin(a.waStatus))
+	mux.HandleFunc("POST /api/wa/pengaturan", admin(a.waPengaturan))
+	mux.HandleFunc("POST /api/wa/uji", admin(a.waUji))
 	mux.HandleFunc("POST /api/akun-terkunci/buka", admin(a.akunBukaKunci))
 
 	mux.HandleFunc("GET /api/akun/admin", admin(a.akunAdminList))
@@ -373,6 +376,18 @@ func (a *App) ensureSchema(ctx context.Context) {
 			terkunci_sampai TIMESTAMPTZ
 		)`,
 		`DELETE FROM percobaan_login WHERE terakhir < NOW() - INTERVAL '1 day'`,
+		// Riwayat pesan WhatsApp otomatis (Fonnte)
+		`CREATE TABLE IF NOT EXISTS notifikasi_wa (
+			id BIGSERIAL PRIMARY KEY,
+			waktu TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			jenis TEXT NOT NULL,
+			nama TEXT,
+			tujuan TEXT NOT NULL,
+			status TEXT NOT NULL,
+			keterangan TEXT
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_notifikasi_wa_tujuan ON notifikasi_wa (tujuan, jenis, waktu DESC)`,
+		`DELETE FROM notifikasi_wa WHERE waktu < NOW() - INTERVAL '90 days'`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {

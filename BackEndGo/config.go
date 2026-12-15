@@ -21,6 +21,8 @@ type Config struct {
 	SupabaseBkt  string
 	SchoolTZ     string
 	TokenTTLHour int
+	FonnteToken  string // token perangkat Fonnte; kosong = WhatsApp otomatis nonaktif
+	FrontendURL  string // alamat website (untuk tautan di pesan WhatsApp)
 }
 
 func env(key, def string) string {
@@ -41,6 +43,7 @@ func loadConfig() Config {
 		SchoolTZ:    env("SCHOOL_TIMEZONE", "Asia/Makassar"),
 	}
 
+	c.FonnteToken = env("FONNTE_TOKEN", "")
 	c.Secret = []byte(env("API_TOKEN_SECRET", env("APP_KEY", "")))
 	c.TokenTTLHour, _ = strconv.Atoi(env("TOKEN_TTL_HOURS", "12"))
 	if c.TokenTTLHour <= 0 {
@@ -50,6 +53,16 @@ func loadConfig() Config {
 	for _, o := range strings.Split(env("CORS_ALLOWED_ORIGINS", "*"), ",") {
 		if o = strings.TrimSpace(o); o != "" {
 			c.CORSOrigins = append(c.CORSOrigins, strings.TrimRight(o, "/"))
+		}
+	}
+
+	c.FrontendURL = strings.TrimRight(env("FRONTEND_URL", ""), "/")
+	if c.FrontendURL == "" { // cadangan: asal CORS pertama yang bukan "*"
+		for _, o := range c.CORSOrigins {
+			if o != "*" {
+				c.FrontendURL = o
+				break
+			}
 		}
 	}
 

@@ -3,14 +3,111 @@
 import { useEffect, useMemo, useState } from "react"
 import clsx from "clsx"
 import { HiOutlineChatAlt2, HiOutlineEye, HiOutlineTrash, HiOutlineUserAdd } from "react-icons/hi"
-import { ambilBerkasPpdb, deletePpdb, getBerkasPpdb, getKelas, getPpdbInfo, getPpdbList, jadikanSiswaPpdb, simpanPengaturanPpdb, ubahStatusPpdb } from "../lib/api"
+import { ambilBerkasPpdb, deletePpdb, getBerkasPpdb, getIdentitas, getKelas, getPpdbInfo, getPpdbList, getWaStatus, jadikanSiswaPpdb, simpanPengaturanPpdb, simpanWaPengaturan, ubahStatusPpdb, ujiWa } from "../lib/api"
 import { useQuery } from "../lib/hooks"
 import { fieldErrors, tanggal, waLink } from "../lib/format"
 import { STATUS_PPDB, ukuranFile } from "../lib/ppdb"
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, PageHeader, ResponsiveTable, Select, Textarea, useToast } from "../components/ui"
+import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, PageHeader, ResponsiveTable, Select, Skeleton, Textarea, useToast } from "../components/ui"
+
+const KALIMAT_STATUS = {
+  menunggu: "pendaftaran ananda telah kami terima dan sedang menunggu verifikasi.",
+  diverifikasi: "berkas pendaftaran ananda telah kami verifikasi.",
+  diterima: "selamat, ananda dinyatakan DITERIMA.",
+  ditolak: "mohon maaf, ananda belum dapat kami terima.",
+}
+
+// Pesan WhatsApp untuk orang tua sesuai status pendaftar (p.status / p.catatan = nilai terbaru)
+function pesanPpdb(p, sekolah) {
+  const kalimat = KALIMAT_STATUS[p.status] || `status pendaftaran ananda: ${STATUS_PPDB[p.status]?.label || p.status}.`
+  const catatan = String(p.catatan || "").trim()
+  return [
+    `Yth. Orang tua/wali dari ${p.nama},`,
+    "",
+    `Informasi PPDB${sekolah ? ` ${sekolah}` : ""} (No. ${p.nomor}): ${kalimat}`,
+    ...(catatan ? ["", `Catatan: ${catatan}`] : []),
+    "",
+    `Cek status dan unggah berkas: ${window.location.origin}/ppdb`,
+    "Terima kasih.",
+  ].join("\n")
+}
+
+function urlWa(p, sekolah) {
+  const base = waLink(p.hp_ortu)
+  return base ? `${base}?text=${encodeURIComponent(pesanPpdb(p, sekolah))}` : ""
+}
 
 const FILTER = [["semua", "Semua"], ["menunggu", "Menunggu"], ["diverifikasi", "Terverifikasi"], ["diterima", "Diterima"], ["ditolak", "Ditolak"], ["terdaftar", "Terdaftar"]]
 const STATUS_BISA_DIPILIH = ["menunggu", "diverifikasi", "diterima", "ditolak"]
+
+const JENIS_WA = { "ppdb-daftar": "Pendaftaran", "ppdb-status": "Status", "ppdb-siswa": "Jadi siswa", uji: "Uji" }
+const WARNA_WA = { terkirim: "green", gagal: "red", dilewati: "slate" }
+
+// Status & pengaturan pengiriman WhatsApp otomatis lewat Fonnte (token diisi di server: FONNTE_TOKEN)
+function PanelWhatsApp({ wa }) {
+  const toast = useToast()
+  const [nomor, setNomor] = useState("")
+  const [uji, setUji] = useState(false)
+  const [menyimpan, setMenyimpan] = useState(false)
+  const d = wa.data
+  if (wa.error && !d) return null
+  if (!d) return <Skeleton className="mb-5 h-24 rounded-2xl" />
+
+  const ubahOtomatis = async (nilai) => {
+    setMenyimpan(true)
+    try { await simpanWaPengaturan(nilai); await wa.refetch() } catch (err) { toast.error(err.message) } finally { setMenyimpan(false) }
+  }
+  const kirimUji = async () => {
+    setUji(true)
+    try {
+      await ujiWa(nomor)
+      toast.success("Pesan uji terkirim. Periksa WhatsApp di nomor tersebut.")
+    } catch (err) { toast.error(err.message) } finally { setUji(false); wa.refetch() }
+  }
+
+  return (
+    <Card className="mb-5 space-y-3 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-bold text-slate-900">WhatsApp otomatis (Fonnte)</h2>
+        {!d.tersedia ? <Badge color="amber">Belum aktif</Badge> : d.otomatis ? <Badge color="green">Aktif</Badge> : <Badge color="slate">Dimatikan</Badge>}
+      </div>
+      {!d.tersedia ? (
+        <p className="text-sm text-slate-600">
+          Daftarkan nomor sekolah di <b>fonnte.com</b>, hubungkan perangkatnya (scan QR), lalu isi variabel <code className="rounded bg-slate-100 px-1">FONNTE_TOKEN</code> di server
+          (opsional: <code className="rounded bg-slate-100 px-1">FRONTEND_URL</code> agar pesan memuat tautan situs) dan jalankan ulang API. Sebelum itu, tombol WhatsApp tetap membuka WhatsApp untuk dikirim manual.
+        </p>
+      ) : (
+        <>
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={d.otomatis} disabled={menyimpan} onChange={(e) => ubahOtomatis(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+            <span>Kirim pesan otomatis ke orang tua
+              <span className="block text-xs text-slate-400">Konfirmasi saat mendaftar, saat status diubah, dan saat dijadikan siswa.</span>
+            </span>
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <Input label="Kirim pesan uji ke nomor" type="tel" inputMode="tel" value={nomor} onChange={(e) => setNomor(e.target.value)} placeholder="081234567890" className="sm:w-64" />
+            <Button variant="secondary" loading={uji} disabled={!nomor.trim()} onClick={kirimUji}>Kirim uji</Button>
+          </div>
+          {d.riwayat?.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Pesan terakhir</p>
+              <ul className="divide-y divide-slate-100 text-sm">
+                {d.riwayat.slice(0, 6).map((r, i) => (
+                  <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                    <span className="min-w-0 truncate text-slate-700">{JENIS_WA[r.jenis] || r.jenis} · {r.nama && r.nama !== "-" ? `${r.nama} · ` : ""}<span className="text-slate-400">{r.tujuan}</span></span>
+                    <span className="flex items-center gap-2">
+                      {r.keterangan && <span className="max-w-[16rem] truncate text-xs text-red-600" title={r.keterangan}>{r.keterangan}</span>}
+                      <Badge color={WARNA_WA[r.status] || "slate"}>{r.status}</Badge>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </Card>
+  )
+}
 
 function Pengaturan() {
   const toast = useToast()
@@ -71,6 +168,10 @@ export default function PpdbPanel() {
   const [errors, setErrors] = useState({})
   const [hapus, setHapus] = useState(null)
   const [busy, setBusy] = useState(false)
+  const identitas = useQuery("/identitas", getIdentitas, { persist: true })
+  const wa = useQuery("/wa/status", getWaStatus)
+  const waOtomatis = !!(wa.data?.tersedia && wa.data?.otomatis) // server mengirim sendiri lewat Fonnte
+  const [kirimWa, setKirimWa] = useState(true) // buka WhatsApp orang tua setelah status disimpan
   const [berkas, setBerkas] = useState(null) // { daftar_berkas, berkas } milik pendaftar yang dibuka
   const [membuka, setMembuka] = useState("")
 
@@ -130,14 +231,44 @@ export default function PpdbPanel() {
   const tutup = () => { if (!saving) { setDetail(null); setSiswaForm(null) } }
 
   const simpanStatus = async () => {
+    if (waOtomatis) {
+      setSaving(true)
+      setErrors({})
+      try {
+        const res = await ubahStatusPpdb(detail.id, { status, catatan, kirim_wa: kirimWa })
+        if (!res.wa) toast.success("Status diperbarui")
+        else if (res.wa.dikirim) toast.success("Status diperbarui dan WhatsApp terkirim ke orang tua.")
+        else toast.info(`Status diperbarui, tetapi WhatsApp gagal: ${res.wa.keterangan || "alasan tidak diketahui"}`)
+        setDetail(null)
+        refetch()
+        wa.refetch()
+      } catch (err) {
+        setErrors(fieldErrors(err))
+        toast.error(err.message)
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
+    const tujuan = kirimWa ? urlWa({ ...detail, status, catatan }, identitas.data?.nama_sekolah) : ""
+    // Tab WhatsApp dibuka SAAT tombol ditekan (agar tidak diblokir browser); isinya diarahkan setelah status tersimpan.
+    const win = tujuan ? window.open("", "_blank") : null
     setSaving(true)
     setErrors({})
     try {
       await ubahStatusPpdb(detail.id, { status, catatan })
-      toast.success("Status diperbarui")
+      if (!tujuan) {
+        toast.success("Status diperbarui")
+      } else if (win) {
+        win.location.href = tujuan
+        toast.success("Status diperbarui. Tekan kirim di WhatsApp untuk mengabari orang tua.")
+      } else {
+        toast.info("Status diperbarui, tetapi pop-up WhatsApp diblokir browser. Izinkan pop-up atau pakai tombol WhatsApp orang tua.")
+      }
       setDetail(null)
       refetch()
     } catch (err) {
+      win?.close()
       setErrors(fieldErrors(err))
       toast.error(err.message)
     } finally {
@@ -149,8 +280,10 @@ export default function PpdbPanel() {
     setSaving(true)
     setErrors({})
     try {
-      await jadikanSiswaPpdb(detail.id, { id_kelas: Number(siswaForm.id_kelas) || 0, nisn: siswaForm.nisn })
-      toast.success(`${detail.nama} kini terdaftar sebagai siswa`)
+      const res = await jadikanSiswaPpdb(detail.id, { id_kelas: Number(siswaForm.id_kelas) || 0, nisn: siswaForm.nisn, kirim_wa: waOtomatis && siswaForm.kirim_wa })
+      if (res.wa && !res.wa.dikirim) toast.info(`${detail.nama} kini siswa, tetapi WhatsApp gagal: ${res.wa.keterangan || "alasan tidak diketahui"}`)
+      else toast.success(`${detail.nama} kini terdaftar sebagai siswa${res.wa?.dikirim ? " dan orang tua sudah dikabari lewat WhatsApp" : ""}`)
+      wa.refetch()
       setDetail(null)
       setSiswaForm(null)
       refetch()
@@ -172,13 +305,7 @@ export default function PpdbPanel() {
     } catch (err) { toast.error(err.message) } finally { setBusy(false) }
   }
 
-  const waPesan = (p) => {
-    const base = waLink(p.hp_ortu)
-    if (!base) return ""
-    const st = STATUS_PPDB[p.status]?.label || p.status
-    const teks = `Yth. Orang tua/wali ${p.nama}, informasi PPDB (${p.nomor}): status pendaftaran saat ini "${st}".${p.catatan ? ` ${p.catatan}` : ""}`
-    return `${base}?text=${encodeURIComponent(teks)}`
-  }
+  const waPesan = (p) => urlWa(p, identitas.data?.nama_sekolah)
 
   const columns = [
     { key: "nomor", header: "No. Pendaftaran", primary: true, render: (p) => <span className="font-mono text-xs font-semibold text-slate-700">{p.nomor}</span> },
@@ -200,6 +327,7 @@ export default function PpdbPanel() {
     <>
       <PageHeader title="PPDB Online" subtitle="Buka pendaftaran, verifikasi pendaftar, lalu jadikan siswa" />
       <Pengaturan />
+      <PanelWhatsApp wa={wa} />
 
       <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Filter status">
         {FILTER.map(([k, label]) => (
@@ -225,7 +353,7 @@ export default function PpdbPanel() {
           <>
             <Button variant="danger" icon={HiOutlineTrash} onClick={() => { setHapus(detail); setDetail(null) }}>Hapus</Button>
             {detail.status === "diterima" && (
-              <Button variant="soft" icon={HiOutlineUserAdd} onClick={() => setSiswaForm({ id_kelas: "", nisn: detail.nisn || "" })}>Jadikan siswa...</Button>
+              <Button variant="soft" icon={HiOutlineUserAdd} onClick={() => setSiswaForm({ id_kelas: "", nisn: detail.nisn || "", kirim_wa: true })}>Jadikan siswa...</Button>
             )}
             {detail.status !== "terdaftar" && <Button onClick={simpanStatus} loading={saving}>Simpan Status</Button>}
           </>
@@ -238,6 +366,12 @@ export default function PpdbPanel() {
               {(kelas.data || []).map((k) => <option key={k.id_kelas} value={k.id_kelas}>{k.nama_kelas}</option>)}
             </Select>
             <Input label="NISN" required value={siswaForm.nisn} onChange={(e) => setSiswaForm((f) => ({ ...f, nisn: e.target.value }))} error={errors.nisn} maxLength={20} inputMode="numeric" />
+            {waOtomatis && (
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={!!siswaForm.kirim_wa} onChange={(e) => setSiswaForm((f) => ({ ...f, kirim_wa: e.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-blue-600" />
+                Kabari orang tua lewat WhatsApp
+              </label>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -287,6 +421,24 @@ export default function PpdbPanel() {
                 </Select>
                 <Textarea label="Catatan untuk pendaftar (opsional)" rows={3} value={catatan} onChange={(e) => setCatatan(e.target.value)} error={errors.catatan} maxLength={500}
                   hint="Tampil kepada pendaftar saat mengecek status. Contoh: berkas yang perlu dilengkapi atau jadwal daftar ulang." />
+                {waLink(detail.hp_ortu) ? (
+                  <label className="flex items-start gap-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={kirimWa} onChange={(e) => setKirimWa(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+                    {waOtomatis ? (
+                      <span>
+                        Kirim pemberitahuan WhatsApp otomatis ke orang tua setelah menyimpan
+                        <span className="block text-xs text-slate-400">Pesan dikirim langsung oleh sistem sesuai status dan catatan di atas.</span>
+                      </span>
+                    ) : (
+                      <span>
+                        Buka WhatsApp orang tua dengan pesan siap kirim setelah menyimpan
+                        <span className="block text-xs text-slate-400">Pesan menyesuaikan status dan catatan di atas; Anda tinggal menekan kirim di WhatsApp.</span>
+                      </span>
+                    )}
+                  </label>
+                ) : (
+                  <p className="text-xs text-slate-400">No. HP orang tua tidak valid, jadi pesan WhatsApp tidak dapat dibuka.</p>
+                )}
                 {detail.status !== "diterima" && status === "diterima" && (
                   <p className="text-xs text-slate-500">Simpan status “Diterima” dulu, lalu tombol “Jadikan siswa” akan muncul.</p>
                 )}

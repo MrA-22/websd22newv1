@@ -147,6 +147,9 @@ func (a *App) ppdbDaftar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.catatSebagai("publik", in.Nama, r, "daftar", "ppdb", nomor)
+	if a.waSiap(r.Context()) {
+		go a.waPendaftaran(in.Nama, in.HPOrtu, nomor) // konfirmasi WhatsApp di latar belakang
+	}
 	created(w, "Pendaftaran berhasil dikirim", M{"nomor": nomor})
 }
 
@@ -245,6 +248,7 @@ func (a *App) ppdbUbahStatus(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Status  string `json:"status"`
 		Catatan string `json:"catatan"`
+		KirimWA bool   `json:"kirim_wa"`
 	}
 	if err := decodeJSON(r, &in); err != nil {
 		fail(w, http.StatusBadRequest, "Permintaan tidak valid.")
@@ -262,8 +266,8 @@ func (a *App) ppdbUbahStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var lama, nama string
-	err := a.db.QueryRowContext(r.Context(), `SELECT status, nama FROM ppdb_pendaftar WHERE id = $1`, id).Scan(&lama, &nama)
+	var lama, nama, nomor, hp string
+	err := a.db.QueryRowContext(r.Context(), `SELECT status, nama, nomor, hp_ortu FROM ppdb_pendaftar WHERE id = $1`, id).Scan(&lama, &nama, &nomor, &hp)
 	if errors.Is(err, sql.ErrNoRows) {
 		fail(w, http.StatusNotFound, "Data tidak ditemukan")
 		return
@@ -282,7 +286,12 @@ func (a *App) ppdbUbahStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.catat(r, "ubah", "ppdb", nama+": "+lama+" → "+in.Status)
-	ok(w, "Status pendaftar diperbarui", nil)
+	if !in.KirimWA {
+		ok(w, "Status pendaftar diperbarui", nil)
+		return
+	}
+	pesan := pesanPpdbStatus(nama, nomor, in.Status, in.Catatan, a.namaSekolah(r.Context()), a.linkPpdb())
+	ok(w, "Status pendaftar diperbarui", M{"wa": a.waHasil(r.Context(), "ppdb-status", nama, hp, pesan)})
 }
 
 // POST /api/ppdb/{id}/jadikan-siswa — admin: pendaftar berstatus "diterima" dimasukkan ke tabel siswa.
@@ -295,6 +304,7 @@ func (a *App) ppdbJadikanSiswa(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IDKelas int64  `json:"id_kelas"`
 		NISN    string `json:"nisn"`
+		KirimWA bool   `json:"kirim_wa"`
 	}
 	if err := decodeJSON(r, &in); err != nil {
 		fail(w, http.StatusBadRequest, "Permintaan tidak valid.")
@@ -364,7 +374,13 @@ func (a *App) ppdbJadikanSiswa(w http.ResponseWriter, r *http.Request) {
 	}
 	a.cache.Flush("siswa")
 	a.catat(r, "tambah", "siswa", nama+" (dari PPDB)")
-	ok(w, "Pendaftar berhasil dijadikan siswa", M{"id_siswa": idSiswa})
+	extra := M{"id_siswa": idSiswa}
+	if in.KirimWA {
+		var kelas string
+		_ = a.db.QueryRowContext(r.Context(), `SELECT COALESCE(nama_kelas,'') FROM kelas WHERE id_kelas = $1`, f.IDKelas).Scan(&kelas)
+		extra["wa"] = a.waHasil(r.Context(), "ppdb-siswa", nama, hp, pesanPpdbSiswa(nama, f.NISN, kelas, a.namaSekolah(r.Context())))
+	}
+	ok(w, "Pendaftar berhasil dijadikan siswa", extra)
 }
 
 // DELETE /api/ppdb/{id} — admin.

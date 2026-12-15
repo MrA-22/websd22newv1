@@ -132,3 +132,8 @@ export async function ambilBerkasPpdb(id, jenis) {
 export const getAkunTerkunci = () => get("/akun-terkunci", { ttl: 0, force: true })
 export const bukaKunciAkun = (kunci) => post("/akun-terkunci/buka", { kunci })
 
+// ===== WhatsApp otomatis (Fonnte) =====
+export const getWaStatus = () => get("/wa/status", { ttl: 0, force: true })
+export const simpanWaPengaturan = (otomatis) => post("/wa/pengaturan", { otomatis })
+export const ujiWa = (nomor) => post("/wa/uji", { nomor })
+
