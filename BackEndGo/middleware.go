@@ -319,21 +319,3 @@ func (l *lockout) reset(key string) {
 	delete(l.m, key)
 	l.mu.Unlock()
 }
-
-// statusWriter mencatat kode status yang dikirim handler.
-type statusWriter struct {
-	http.ResponseWriter
-	status int
-}
-
-func (s *statusWriter) WriteHeader(code int) {
-	s.status = code
-	s.ResponseWriter.WriteHeader(code)
-}
-
-func (s *statusWriter) Write(b []byte) (int, error) {
-	if s.status == 0 {
-		s.status = http.StatusOK
-	}
-	return s.ResponseWriter.Write(b)
-}
