@@ -314,39 +314,3 @@ func (a *App) catatanWaliSimpan(w http.ResponseWriter, r *http.Request) {
 	a.catat(r, "ubah", "catatan wali", nama)
 	ok(w, "Catatan wali kelas disimpan", nil)
 }
-
-// ---------- jadwal pelajaran kelas anak (portal orang tua) ----------
-
-// GET /api/jadwal-saya
-func (a *App) jadwalSaya(w http.ResponseWriter, r *http.Request) {
-	var kid sql.NullInt64
-	var namaKelas string
-	err := a.db.QueryRowContext(r.Context(), `SELECT s.id_kelas, COALESCE(k.nama_kelas,'') FROM siswa s
-		LEFT JOIN kelas k ON k.id_kelas = s.id_kelas WHERE s.id_siswa = $1`, claimsOf(r).ID).Scan(&kid, &namaKelas)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		serverError(w, err)
-		return
-	}
-	out := []M{}
-	if kid.Valid {
-		rows, err := a.db.QueryContext(r.Context(), jadwalSelect+` WHERE j.kelas_id = $1 ORDER BY j.jam_mulai`, kid.Int64)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		defer rows.Close()
-		for rows.Next() {
-			row, err := scanJadwal(rows, false)
-			if err != nil {
-				serverError(w, err)
-				return
-			}
-			out = append(out, row)
-		}
-		if err := rows.Err(); err != nil {
-			serverError(w, err)
-			return
-		}
-	}
-	writeJSON(w, http.StatusOK, M{"kelas": namaKelas, "data": out})
-}
