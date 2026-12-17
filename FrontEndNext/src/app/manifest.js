@@ -1,8 +1,8 @@
 export default function manifest() {
   return {
     id: "/",
-    name: "SD Negeri 22 Parepare",
-    short_name: "SD Negeri 22",
+    name: "SEKOLAH NEGERI R4",
+    short_name: "SEKOLAH NEGERI R4",
     description: "Portal sekolah dan orang tua: nilai, kehadiran, jadwal, pengumuman, dan PPDB.",
     lang: "id",
     start_url: "/",
