@@ -5,6 +5,7 @@ import { getGuru, getIdentitas, getLatar, updateIdentitas, updateLatar } from ".
 import { useQuery } from "../lib/hooks"
 import { fieldErrors } from "../lib/format"
 import BobotCard from "../components/BobotCard"
+import AkademikCards from "../components/AkademikCards"
 import { Button, Card, FileDrop, Input, PageHeader, Select, Skeleton, Textarea, useToast } from "../components/ui"
 
 export default function LatarSekolah() {
@@ -99,6 +100,7 @@ export default function LatarSekolah() {
         </Card>
       </div>
       <BobotCard />
+      <AkademikCards />
     </>
   )
 }

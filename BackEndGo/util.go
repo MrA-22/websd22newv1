@@ -49,6 +49,9 @@ func fail(w http.ResponseWriter, status int, message string) {
 
 func serverError(w http.ResponseWriter, err error) {
 	log.Printf("ERROR: %v", err)
+	if sw, ok := w.(*statusWriter); ok {
+		sw.err = err.Error() // dicatat oleh pantauGalat untuk halaman Status Sistem
+	}
 	fail(w, http.StatusInternalServerError, "Terjadi kesalahan pada server.")
 }
 

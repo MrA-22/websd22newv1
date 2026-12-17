@@ -10,6 +10,8 @@ import { getIdentitas } from "../../lib/api"
 import { useAuth, homeFor } from "../../lib/auth"
 import { useQuery, useScrollLock, useEscape } from "../../lib/hooks"
 import { Skeleton } from "../ui"
+import ThemeToggle from "../ThemeToggle"
+import PasangAplikasi from "../PasangAplikasi"
 
 const LINKS = [
   { to: "/", label: "Beranda", end: true },
@@ -68,12 +70,15 @@ export default function Navbar({ initialIdentitas = null }) {
             {LINKS.map((l) => <Link key={l.to} href={l.to} className={linkCls(l)} aria-current={isActive(l) ? "page" : undefined}>{l.label}</Link>)}
           </nav>
 
-          <div className="hidden items-center gap-2 lg:flex">{authButtons}</div>
+          <div className="hidden items-center gap-2 lg:flex"><ThemeToggle />{authButtons}</div>
 
-          <button onClick={() => setOpen(true)} aria-label="Buka menu" aria-expanded={open}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 lg:hidden">
-            <HiOutlineMenu className="h-6 w-6" />
-          </button>
+          <div className="flex items-center gap-1 lg:hidden">
+            <ThemeToggle />
+            <button onClick={() => setOpen(true)} aria-label="Buka menu" aria-expanded={open}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100">
+              <HiOutlineMenu className="h-6 w-6" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -96,6 +101,7 @@ export default function Navbar({ initialIdentitas = null }) {
                   <Link key={l.to} href={l.to} className={clsx(linkCls(l), "px-4 py-3 text-base")}>{l.label}</Link>
                 ))}
               </nav>
+              <PasangAplikasi className="mt-4" />
               <div className="mt-auto flex flex-col gap-2 pt-6 [&>a]:w-full [&>a]:py-3">{authButtons}</div>
             </motion.aside>
           </div>

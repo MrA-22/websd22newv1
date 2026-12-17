@@ -5,6 +5,7 @@ import clsx from "clsx"
 import { HiOutlineClipboardCheck } from "react-icons/hi"
 import { getAbsensi, getKelasSaya, getRekapAbsensi, simpanAbsensi } from "../lib/api"
 import { useQuery } from "../lib/hooks"
+import { tanggal as fmtTanggal } from "../lib/format"
 import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, ResponsiveTable, Select, Skeleton, useToast } from "../components/ui"
 
 const STATUS = [
@@ -24,6 +25,7 @@ export default function Absensi() {
   const [tab, setTab] = useState("harian")
   const [tanggal, setTanggal] = useState(today())
   const [bulan, setBulan] = useState(thisMonth())
+  const [periode, setPeriode] = useState("bulan") // rekap: per bulan atau per semester
 
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
@@ -48,14 +50,14 @@ export default function Absensi() {
         setSudahDiisi(res.sudah_diisi)
         setDirty(!res.sudah_diisi)
       } else {
-        setRekap(await getRekapAbsensi(selected, bulan))
+        setRekap(await getRekapAbsensi(selected, bulan, periode === "semester" ? "semester" : undefined))
       }
     } catch (err) {
       setError(err)
     } finally {
       setLoading(false)
     }
-  }, [selected, tanggal, bulan, tab])
+  }, [selected, tanggal, bulan, tab, periode])
 
   useEffect(() => { muat() }, [muat])
 
@@ -71,11 +73,13 @@ export default function Absensi() {
   const simpan = async () => {
     setSaving(true)
     try {
-      await simpanAbsensi({
+      const res = await simpanAbsensi({
         kelas_id: Number(selected), tanggal,
         items: rows.map((r) => ({ id_siswa: r.id_siswa, status: r.status, keterangan: r.status === "hadir" ? "" : r.keterangan || "" })),
       })
-      toast.success("Absensi tersimpan")
+      toast.success(res?.wa_dijadwalkan > 0
+        ? `Absensi tersimpan. ${res.wa_dijadwalkan} orang tua siswa alfa akan dikabari lewat WhatsApp sekitar 3 menit lagi.`
+        : "Absensi tersimpan")
       setSudahDiisi(true)
       setDirty(false)
     } catch (err) {
@@ -96,7 +100,7 @@ export default function Absensi() {
 
   return (
     <>
-      <PageHeader title="Absensi Siswa" subtitle="Catat kehadiran harian dan lihat rekap bulanan" />
+      <PageHeader title="Absensi Siswa" subtitle="Catat kehadiran harian dan lihat rekap per bulan atau per semester" />
 
       {kelas.error && !kelas.data ? <Card><ErrorState error={kelas.error} onRetry={kelas.refetch} /></Card> : kelas.loading && !kelas.data ? (
         <Skeleton className="h-40 rounded-2xl" />
@@ -111,14 +115,20 @@ export default function Absensi() {
             </Select>
             {tab === "harian"
               ? <Input label="Tanggal" type="date" max={today()} value={tanggal} onChange={(e) => e.target.value && setTanggal(e.target.value)} />
-              : <Input label="Bulan" type="month" max={thisMonth()} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />}
+              : <Select label="Periode rekap" value={periode} onChange={(e) => setPeriode(e.target.value)}>
+                <option value="bulan">Per bulan</option>
+                <option value="semester">Per semester</option>
+              </Select>}
             <div className="flex items-end gap-2">
-              {[["harian", "Input harian"], ["rekap", "Rekap bulanan"]].map(([k, l]) => (
+              {[["harian", "Input harian"], ["rekap", "Rekap"]].map(([k, l]) => (
                 <button key={k} onClick={() => setTab(k)}
                   className={clsx("flex-1 rounded-xl px-3 py-2.5 text-sm font-semibold transition",
                     tab === k ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>{l}</button>
               ))}
             </div>
+            {tab === "rekap" && periode === "bulan" && (
+              <Input label="Bulan" type="month" max={thisMonth()} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+            )}
           </Card>
 
           {error ? <Card><ErrorState error={error} onRetry={muat} /></Card> : loading ? (
@@ -164,7 +174,10 @@ export default function Absensi() {
             )
           ) : (
             <>
-              <p className="mb-3 text-sm text-slate-500">Hari yang sudah tercatat bulan ini: <b>{rekap?.hari_tercatat ?? 0}</b></p>
+              <p className="mb-3 text-sm text-slate-500">
+                {periode === "semester" && rekap?.dari ? `Semester ${fmtTanggal(rekap.dari)} – ${fmtTanggal(rekap.sampai)} · ` : ""}
+                Hari yang sudah tercatat {periode === "semester" ? "dalam semester ini" : "bulan ini"}: <b>{rekap?.hari_tercatat ?? 0}</b>
+              </p>
               <ResponsiveTable columns={kolomRekap} rows={rekap?.data || []} rowKey={(r) => r.id_siswa}
                 empty={<EmptyState icon={HiOutlineClipboardCheck} title="Belum ada data absensi" />} />
             </>

@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react"
 import clsx from "clsx"
+import Link from "next/link"
 import { HiOutlineChatAlt2, HiOutlineEye, HiOutlineTrash, HiOutlineUserAdd } from "react-icons/hi"
-import { ambilBerkasPpdb, deletePpdb, getBerkasPpdb, getIdentitas, getKelas, getPpdbInfo, getPpdbList, getWaStatus, jadikanSiswaPpdb, simpanPengaturanPpdb, simpanWaPengaturan, ubahStatusPpdb, ujiWa } from "../lib/api"
+import { ambilBerkasPpdb, deletePpdb, getBerkasPpdb, getIdentitas, getKelas, getPpdbInfo, getPpdbList, getWaStatus, jadikanSiswaPpdb, simpanPengaturanPpdb, ubahStatusPpdb } from "../lib/api"
 import { useQuery } from "../lib/hooks"
 import { fieldErrors, tanggal, waLink } from "../lib/format"
 import { STATUS_PPDB, ukuranFile } from "../lib/ppdb"
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, PageHeader, ResponsiveTable, Select, Skeleton, Textarea, useToast } from "../components/ui"
+import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, PageHeader, ResponsiveTable, Select, Textarea, useToast } from "../components/ui"
 
 const KALIMAT_STATUS = {
   menunggu: "pendaftaran ananda telah kami terima dan sedang menunggu verifikasi.",
@@ -38,76 +39,6 @@ function urlWa(p, sekolah) {
 
 const FILTER = [["semua", "Semua"], ["menunggu", "Menunggu"], ["diverifikasi", "Terverifikasi"], ["diterima", "Diterima"], ["ditolak", "Ditolak"], ["terdaftar", "Terdaftar"]]
 const STATUS_BISA_DIPILIH = ["menunggu", "diverifikasi", "diterima", "ditolak"]
-
-const JENIS_WA = { "ppdb-daftar": "Pendaftaran", "ppdb-status": "Status", "ppdb-siswa": "Jadi siswa", uji: "Uji" }
-const WARNA_WA = { terkirim: "green", gagal: "red", dilewati: "slate" }
-
-// Status & pengaturan pengiriman WhatsApp otomatis lewat Fonnte (token diisi di server: FONNTE_TOKEN)
-function PanelWhatsApp({ wa }) {
-  const toast = useToast()
-  const [nomor, setNomor] = useState("")
-  const [uji, setUji] = useState(false)
-  const [menyimpan, setMenyimpan] = useState(false)
-  const d = wa.data
-  if (wa.error && !d) return null
-  if (!d) return <Skeleton className="mb-5 h-24 rounded-2xl" />
-
-  const ubahOtomatis = async (nilai) => {
-    setMenyimpan(true)
-    try { await simpanWaPengaturan(nilai); await wa.refetch() } catch (err) { toast.error(err.message) } finally { setMenyimpan(false) }
-  }
-  const kirimUji = async () => {
-    setUji(true)
-    try {
-      await ujiWa(nomor)
-      toast.success("Pesan uji terkirim. Periksa WhatsApp di nomor tersebut.")
-    } catch (err) { toast.error(err.message) } finally { setUji(false); wa.refetch() }
-  }
-
-  return (
-    <Card className="mb-5 space-y-3 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-bold text-slate-900">WhatsApp otomatis (Fonnte)</h2>
-        {!d.tersedia ? <Badge color="amber">Belum aktif</Badge> : d.otomatis ? <Badge color="green">Aktif</Badge> : <Badge color="slate">Dimatikan</Badge>}
-      </div>
-      {!d.tersedia ? (
-        <p className="text-sm text-slate-600">
-          Daftarkan nomor sekolah di <b>fonnte.com</b>, hubungkan perangkatnya (scan QR), lalu isi variabel <code className="rounded bg-slate-100 px-1">FONNTE_TOKEN</code> di server
-          (opsional: <code className="rounded bg-slate-100 px-1">FRONTEND_URL</code> agar pesan memuat tautan situs) dan jalankan ulang API. Sebelum itu, tombol WhatsApp tetap membuka WhatsApp untuk dikirim manual.
-        </p>
-      ) : (
-        <>
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={d.otomatis} disabled={menyimpan} onChange={(e) => ubahOtomatis(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
-            <span>Kirim pesan otomatis ke orang tua
-              <span className="block text-xs text-slate-400">Konfirmasi saat mendaftar, saat status diubah, dan saat dijadikan siswa.</span>
-            </span>
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <Input label="Kirim pesan uji ke nomor" type="tel" inputMode="tel" value={nomor} onChange={(e) => setNomor(e.target.value)} placeholder="081234567890" className="sm:w-64" />
-            <Button variant="secondary" loading={uji} disabled={!nomor.trim()} onClick={kirimUji}>Kirim uji</Button>
-          </div>
-          {d.riwayat?.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Pesan terakhir</p>
-              <ul className="divide-y divide-slate-100 text-sm">
-                {d.riwayat.slice(0, 6).map((r, i) => (
-                  <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                    <span className="min-w-0 truncate text-slate-700">{JENIS_WA[r.jenis] || r.jenis} · {r.nama && r.nama !== "-" ? `${r.nama} · ` : ""}<span className="text-slate-400">{r.tujuan}</span></span>
-                    <span className="flex items-center gap-2">
-                      {r.keterangan && <span className="max-w-[16rem] truncate text-xs text-red-600" title={r.keterangan}>{r.keterangan}</span>}
-                      <Badge color={WARNA_WA[r.status] || "slate"}>{r.status}</Badge>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </>
-      )}
-    </Card>
-  )
-}
 
 function Pengaturan() {
   const toast = useToast()
@@ -327,7 +258,12 @@ export default function PpdbPanel() {
     <>
       <PageHeader title="PPDB Online" subtitle="Buka pendaftaran, verifikasi pendaftar, lalu jadikan siswa" />
       <Pengaturan />
-      <PanelWhatsApp wa={wa} />
+      {wa.data && (
+        <p className="mb-5 text-sm text-slate-500">
+          Pesan WhatsApp otomatis: {wa.data.tersedia && wa.data.otomatis ? <b className="text-emerald-600">aktif</b> : <b className="text-amber-600">belum aktif</b>}
+          {" · "}<Link href="/whatsappanel" className="font-medium text-blue-600 hover:underline">Atur & lihat riwayat</Link>
+        </p>
+      )}
 
       <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Filter status">
         {FILTER.map(([k, label]) => (

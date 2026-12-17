@@ -141,6 +141,20 @@ func (a *App) absensiSimpan(w http.ResponseWriter, r *http.Request) {
 	n := 0
 	seen := map[int64]bool{}
 	oleh := claimsOf(r).Name
+
+	// Siswa yang SUDAH alfa sebelumnya tidak dikabari lagi saat absensi disimpan ulang.
+	sudahAlfa := map[int64]bool{}
+	if prows, err := a.db.QueryContext(r.Context(), `SELECT ab.id_siswa FROM absensi_harian ab JOIN siswa s ON s.id_siswa = ab.id_siswa
+		WHERE s.id_kelas = $1 AND ab.tanggal = $2::date AND ab.status = 'alfa'`, in.KelasID, in.Tanggal); err == nil {
+		for prows.Next() {
+			var id int64
+			if prows.Scan(&id) == nil {
+				sudahAlfa[id] = true
+			}
+		}
+		prows.Close()
+	}
+	var baruAlfa []int64
 	for _, it := range in.Items {
 		st := strings.ToLower(strings.TrimSpace(it.Status))
 		if !statusAbsen[st] {
@@ -155,6 +169,9 @@ func (a *App) absensiSimpan(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		seen[it.IDSiswa] = true
+		if st == "alfa" && !sudahAlfa[it.IDSiswa] {
+			baruAlfa = append(baruAlfa, it.IDSiswa)
+		}
 		if n > 0 {
 			sb.WriteString(",")
 		}
@@ -175,7 +192,13 @@ func (a *App) absensiSimpan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.catat(r, "simpan", "absensi", in.Tanggal+" · kelas id "+strconv.FormatInt(in.KelasID, 10)+" · "+strconv.Itoa(n)+" siswa")
-	ok(w, "Absensi berhasil disimpan", M{"disimpan": n})
+	// Hanya untuk absensi hari ini (mengisi ulang hari lampau tidak memicu pesan ke orang tua).
+	dikabari := 0
+	if len(baruAlfa) > 0 && in.Tanggal == a.hariIni() && a.waSiap(r.Context()) && !a.pengaturanMati(r.Context(), "wa_absensi") {
+		go a.waAlfa(in.Tanggal, baruAlfa)
+		dikabari = len(baruAlfa)
+	}
+	ok(w, "Absensi berhasil disimpan", M{"disimpan": n, "wa_dijadwalkan": dikabari})
 }
 
 func bulanRentang(bulan string) (string, string, bool) {
@@ -206,6 +229,16 @@ func (a *App) absensiRekap(w http.ResponseWriter, r *http.Request) {
 	if !allowed {
 		fail(w, http.StatusForbidden, "Anda hanya dapat melihat absensi kelas yang Anda ajar.")
 		return
+	}
+	// periode=semester: pakai tanggal semester dari Profil Sekolah (bukan satu bulan)
+	periode := "bulan"
+	if r.URL.Query().Get("periode") == "semester" {
+		sem, okSem := a.ambilSemester(r.Context())
+		if !okSem {
+			fail(w, http.StatusUnprocessableEntity, "Tanggal mulai dan akhir semester belum diisi (menu Profil Sekolah → Pengaturan Akademik).")
+			return
+		}
+		awal, akhir, periode = sem.Mulai, sem.AkhirEksklusif, "semester"
 	}
 
 	rows, err := a.db.QueryContext(r.Context(), `SELECT s.id_siswa, s.nama_siswa, COALESCE(s.nisn::text,''),
@@ -244,7 +277,7 @@ func (a *App) absensiRekap(w http.ResponseWriter, r *http.Request) {
 	_ = a.db.QueryRowContext(r.Context(), `SELECT COUNT(DISTINCT tanggal) FROM absensi_harian WHERE id_kelas = $1 AND tanggal >= $2::date AND tanggal < $3::date`,
 		kelasID, awal, akhir).Scan(&hariEfektif)
 
-	writeJSON(w, http.StatusOK, M{"bulan": bulan, "hari_tercatat": hariEfektif, "data": out})
+	writeJSON(w, http.StatusOK, M{"bulan": bulan, "periode": periode, "dari": awal, "sampai": hariSebelum(akhir), "hari_tercatat": hariEfektif, "data": out})
 }
 
 // GET /api/absensi-saya?bulan=YYYY-MM — portal orang tua: kehadiran anak sendiri.
@@ -284,5 +317,32 @@ func (a *App) absensiSaya(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, M{"bulan": bulan, "ringkasan": sum, "data": list})
+	// Ringkasan satu semester (bila tanggal semester sudah diisi admin)
+	var semester any
+	if sem, okSem := a.ambilSemester(r.Context()); okSem {
+		ring := map[string]int{"hadir": 0, "izin": 0, "sakit": 0, "alfa": 0}
+		if srows, err := a.db.QueryContext(r.Context(), `SELECT status, COUNT(*) FROM absensi_harian
+			WHERE id_siswa = $1 AND tanggal >= $2::date AND tanggal < $3::date GROUP BY status`, c.ID, sem.Mulai, sem.AkhirEksklusif); err == nil {
+			for srows.Next() {
+				var st string
+				var n int
+				if srows.Scan(&st, &n) == nil {
+					ring[st] = n
+				}
+			}
+			srows.Close()
+		}
+		total := ring["hadir"] + ring["izin"] + ring["sakit"] + ring["alfa"]
+		semester = M{"dari": sem.Mulai, "sampai": sem.AkhirInklusif, "ringkasan": ring, "total": total, "persen_hadir": persenHadir(ring["hadir"], total)}
+	}
+	writeJSON(w, http.StatusOK, M{"bulan": bulan, "ringkasan": sum, "semester": semester, "data": list})
+}
+
+// hariSebelum: tanggal (YYYY-MM-DD) sehari sebelum d; dipakai untuk menampilkan batas akhir yang inklusif.
+func hariSebelum(d string) string {
+	t, err := time.Parse("2006-01-02", d)
+	if err != nil {
+		return d
+	}
+	return t.AddDate(0, 0, -1).Format("2006-01-02")
 }

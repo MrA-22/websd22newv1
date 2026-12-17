@@ -1,13 +1,18 @@
 "use client"
 
 import { useState } from "react"
-import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar, HiOutlineDocumentDownload, HiOutlineClipboardCheck } from "react-icons/hi"
+import { HiOutlineAcademicCap, HiOutlineLogout, HiOutlineStar, HiOutlineChartBar, HiOutlineDocumentDownload, HiOutlineClipboardCheck, HiOutlineAnnotation } from "react-icons/hi"
 import { getAbsensiSaya, getIdentitas, getSiswaSaya } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { nilaiColor, tanggal } from "../lib/format"
 import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from "../components/ui"
 import PengumumanList from "../components/PengumumanList"
+import JadwalSaya from "../components/JadwalSaya"
+import ThemeToggle from "../components/ThemeToggle"
+import PasangAplikasi from "../components/PasangAplikasi"
+
+const PRED_WARNA = { A: "green", B: "blue", C: "amber", D: "red" }
 
 export default function OrangTua() {
   const { logout } = useAuth()
@@ -42,7 +47,9 @@ export default function OrangTua() {
           <h1 className="gradient-text text-2xl font-extrabold sm:text-3xl">Dashboard Orang Tua</h1>
           <p className="text-sm text-slate-500">Pantau hasil belajar anak Anda</p>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <ThemeToggle className="h-9 w-9" />
+          <PasangAplikasi />
           <Button variant="soft" size="sm" icon={HiOutlineDocumentDownload} onClick={unduhRapor} loading={unduh} disabled={!data || !data.nilai?.length}>Rapor PDF</Button>
           <Button variant="secondary" size="sm" icon={HiOutlineLogout} onClick={logout}>Keluar</Button>
         </div>
@@ -109,6 +116,13 @@ export default function OrangTua() {
             ))}
           </div>
         )}
+        {absensi.data?.semester && (
+          <p className="mt-3 text-sm text-slate-600">
+            Semester ini ({tanggal(absensi.data.semester.dari)} – {tanggal(absensi.data.semester.sampai)}):{" "}
+            hadir {absensi.data.semester.ringkasan.hadir}, izin {absensi.data.semester.ringkasan.izin}, sakit {absensi.data.semester.ringkasan.sakit}, alfa {absensi.data.semester.ringkasan.alfa}
+            {absensi.data.semester.total > 0 && <> · <b className="text-slate-900">{absensi.data.semester.persen_hadir}% hadir</b></>}
+          </p>
+        )}
       </Card>
 
       <Card className="overflow-hidden">
@@ -130,16 +144,29 @@ export default function OrangTua() {
                       </span>
                     )}
                   </span>
-                  <span className={`text-lg font-bold ${nilaiColor(n.nilai)}`}>{n.nilai}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {n.predikat && <Badge color={PRED_WARNA[n.predikat]}>{n.predikat}</Badge>}
+                    <span className={`text-lg font-bold ${nilaiColor(n.nilai)}`}>{n.nilai}</span>
+                  </span>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
                   <div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500" style={{ width: `${Math.min(100, n.nilai)}%` }} />
                 </div>
+                {n.deskripsi && <p className="mt-1.5 text-xs text-slate-500">{n.deskripsi}</p>}
               </li>
             ))}
           </ul>
         )}
       </Card>
+
+      {data?.catatan_wali && (
+        <Card className="p-4 sm:p-5">
+          <h2 className="mb-2 flex items-center gap-2 font-bold text-slate-900"><HiOutlineAnnotation className="h-5 w-5 text-indigo-600" aria-hidden="true" /> Catatan Wali Kelas</h2>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{data.catatan_wali}</p>
+        </Card>
+      )}
+
+      <JadwalSaya />
     </div>
   )
 }

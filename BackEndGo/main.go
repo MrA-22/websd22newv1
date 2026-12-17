@@ -169,6 +169,17 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/ppdb/{id}/berkas", admin(a.ppdbBerkasList))
 	mux.HandleFunc("GET /api/ppdb/{id}/berkas/{jenis}", admin(a.ppdbBerkasLihat))
 	mux.HandleFunc("GET /api/akun-terkunci", admin(a.akunTerkunciList))
+	mux.HandleFunc("GET /api/akademik", admin(a.akademikGet))
+	mux.HandleFunc("POST /api/akademik/semester", admin(a.akademikSemester))
+	mux.HandleFunc("POST /api/akademik/skala", admin(a.akademikSkala))
+	mux.HandleFunc("GET /api/catatan-wali", adminGuru(a.catatanWaliList))
+	mux.HandleFunc("POST /api/catatan-wali", adminGuru(a.catatanWaliSimpan))
+	mux.HandleFunc("GET /api/jadwal-saya", a.auth("siswa")(a.jadwalSaya))
+	mux.HandleFunc("GET /api/cadangan/unduh", admin(a.cadanganUnduh))
+	mux.HandleFunc("GET /api/status", admin(a.statusSistem))
+	mux.HandleFunc("GET /api/status/ringkas", admin(a.statusRingkas))
+	mux.HandleFunc("GET /api/cadangan/status", admin(a.cadanganStatus))
+	mux.HandleFunc("POST /api/cadangan/pengaturan", admin(a.cadanganPengaturan))
 	mux.HandleFunc("GET /api/wa/status", admin(a.waStatus))
 	mux.HandleFunc("POST /api/wa/pengaturan", admin(a.waPengaturan))
 	mux.HandleFunc("POST /api/wa/uji", admin(a.waUji))
@@ -231,7 +242,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/artikel/{id}", admin(a.artikelUpdate))
 	mux.HandleFunc("DELETE /api/artikel/{id}", admin(a.artikelDelete))
 
-	return recoverer(a.cors(gzipMiddleware(mux)))
+	return recoverer(a.cors(gzipMiddleware(a.pantauGalat(mux))))
 }
 
 func (a *App) ensureSchema(ctx context.Context) {
@@ -388,6 +399,25 @@ func (a *App) ensureSchema(ctx context.Context) {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_notifikasi_wa_tujuan ON notifikasi_wa (tujuan, jenis, waktu DESC)`,
 		`DELETE FROM notifikasi_wa WHERE waktu < NOW() - INTERVAL '90 days'`,
+		// Catatan galat server (5xx / panic) untuk halaman Status Sistem
+		`CREATE TABLE IF NOT EXISTS catatan_error (
+			id BIGSERIAL PRIMARY KEY,
+			waktu TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			metode TEXT, path TEXT, status INT, pesan TEXT
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_catatan_error_waktu ON catatan_error (waktu DESC)`,
+		// Catatan wali kelas per siswa per tahun ajaran & semester (tampil di rapor dan portal orang tua)
+		`CREATE TABLE IF NOT EXISTS catatan_wali (
+			id BIGSERIAL PRIMARY KEY,
+			id_siswa BIGINT NOT NULL,
+			tahun_ajaran TEXT NOT NULL DEFAULT '',
+			semester TEXT NOT NULL DEFAULT '',
+			catatan TEXT NOT NULL,
+			dicatat_oleh TEXT,
+			diubah TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			UNIQUE (id_siswa, tahun_ajaran, semester)
+		)`,
+		`DELETE FROM catatan_error WHERE waktu < NOW() - INTERVAL '14 days'`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {

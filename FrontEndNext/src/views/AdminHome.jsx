@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { HiOutlineBookOpen, HiOutlineCalendar, HiOutlineOfficeBuilding, HiOutlinePlus, HiOutlineUserGroup, HiOutlineUsers } from "react-icons/hi"
-import { getAkunTerkunci, getDashboard, jadwalHariIni } from "../lib/api"
+import { getAkunTerkunci, getDashboard, getStatusRingkas, jadwalHariIni } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { hhmm } from "../lib/format"
@@ -16,6 +16,7 @@ export default function AdminHome() {
   const dash = useQuery("/dashboard", getDashboard)
   const today = useQuery("/jadwal-hari-ini", () => jadwalHariIni(false))
   const kunci = useQuery("/akun-terkunci", getAkunTerkunci)
+  const stat = useQuery("/status/ringkas", getStatusRingkas)
   const jumlahTerkunci = (kunci.data || []).filter((k) => k.terkunci).length
 
   const d = dash.data?.data
@@ -33,6 +34,13 @@ export default function AdminHome() {
           <Button to="/addartikel" icon={HiOutlinePlus} size="sm" variant="secondary">Artikel</Button>
         </>}
       />
+
+      {stat.data?.jumlah > 0 && (
+        <Link href="/statuspanel" className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${stat.data.status === "bahaya" ? "border-red-200 bg-red-50 text-red-900 hover:bg-red-100" : "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"}`}>
+          <span><b>Status sistem: {stat.data.status === "bahaya" ? "ada masalah" : "perlu perhatian"}</b> ({stat.data.jumlah} hal, mis. galat server atau cadangan data belum diunduh).</span>
+          <span className="font-semibold">Lihat →</span>
+        </Link>
+      )}
 
       {jumlahTerkunci > 0 && (
         <Link href="/logaktivitas" className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">

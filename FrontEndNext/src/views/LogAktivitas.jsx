@@ -6,7 +6,7 @@ import { bukaKunciAkun, getAkunTerkunci, getLogAktivitas } from "../lib/api"
 import { tanggal } from "../lib/format"
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, ResponsiveTable, SearchBox, Select, useToast } from "../components/ui"
 
-const OBJEK = ["siswa", "guru", "nilai", "jadwal", "absensi", "kelas", "mapel", "artikel", "pengumuman", "akun", "akun admin", "identitas sekolah", "bobot nilai", "permintaan ganti sandi", "kegiatan", "album", "foto album", "prestasi", "fasilitas", "profil sekolah", "ppdb", "berkas ppdb", "whatsapp"]
+const OBJEK = ["siswa", "guru", "nilai", "jadwal", "absensi", "kelas", "mapel", "artikel", "pengumuman", "akun", "akun admin", "identitas sekolah", "bobot nilai", "permintaan ganti sandi", "kegiatan", "album", "foto album", "prestasi", "fasilitas", "profil sekolah", "ppdb", "berkas ppdb", "whatsapp", "cadangan", "pengaturan akademik", "catatan wali"]
 const WAKTU = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }
 const WARNA = { hapus: "red", "hapus semua": "red", "login gagal": "red", tambah: "green", impor: "green", simpan: "green", login: "slate", ubah: "blue", "naik kelas": "indigo", reset: "amber", "kunci akun": "red", "buka kunci": "amber", lihat: "amber", unggah: "green" }
 

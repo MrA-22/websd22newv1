@@ -508,6 +508,9 @@ func (a *App) siswaSaya(w http.ResponseWriter, r *http.Request) {
 		Tugas any    `json:"tugas"`
 		UTS   any    `json:"uts"`
 		UAS   any    `json:"uas"`
+
+		Predikat  string `json:"predikat"`
+		Deskripsi string `json:"deskripsi"`
 	}
 	list := []nilaiItem{}
 	sum := 0
@@ -527,9 +530,32 @@ func (a *App) siswaSaya(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var rata any
+	skala, desk, err := a.ambilSkala(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	for i := range list {
+		p := skala.predikat(list[i].Nilai)
+		list[i].Predikat, list[i].Deskripsi = p, desk[p]
+	}
+
+	var rata, rataPredikat any
 	if len(list) > 0 {
 		rata = float64(int(float64(sum)/float64(len(list))*10+0.5)) / 10
+		rataPredikat = skala.predikat(int(float64(sum)/float64(len(list)) + 0.5))
+	}
+
+	ta, sm, err := a.periodeAktif(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	var catatan string
+	if err := a.db.QueryRowContext(r.Context(), `SELECT COALESCE(catatan,'') FROM catatan_wali WHERE id_siswa = $1 AND tahun_ajaran = $2 AND semester = $3`,
+		c.ID, ta, sm).Scan(&catatan); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		serverError(w, err)
+		return
 	}
 
 	var peringkat any
@@ -559,6 +585,8 @@ func (a *App) siswaSaya(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, M{
 		"status": "success", "siswa": s, "nilai": list,
-		"rata_rata": rata, "peringkat": peringkat, "jumlah_dinilai": dinilai,
+		"rata_rata": rata, "rata_predikat": rataPredikat, "peringkat": peringkat, "jumlah_dinilai": dinilai,
+		"skala":        M{"a": skala.A, "b": skala.B, "c": skala.C, "deskripsi": M{"A": desk["A"], "B": desk["B"], "C": desk["C"], "D": desk["D"]}},
+		"catatan_wali": catatan, "periode": M{"tahun_ajaran": ta, "semester": sm},
 	})
 }

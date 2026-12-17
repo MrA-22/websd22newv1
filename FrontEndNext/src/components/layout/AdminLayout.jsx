@@ -1,5 +1,6 @@
 "use client"
 
+import ThemeToggle from "../ThemeToggle"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -9,7 +10,7 @@ import {
   HiOutlineBookOpen, HiOutlineCalendar, HiOutlineChartBar, HiOutlineHome, HiOutlineLogout,
   HiOutlineMenu, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineUserGroup, HiOutlineUsers, HiOutlineX,
   HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone, HiOutlineTrendingUp, HiOutlineShieldCheck,
-  HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineClipboardList,
+  HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineClipboardList, HiOutlineChatAlt2, HiOutlineAnnotation, HiOutlineChip, HiOutlineDatabase,
 } from "react-icons/hi"
 import { useAuth } from "../../lib/auth"
 import { getIdentitas, getJumlahNotifikasi } from "../../lib/api"
@@ -28,6 +29,7 @@ const MENUS = {
       { to: "/jadwalpanel", label: "Jadwal Pelajaran", icon: HiOutlineCalendar, match: ["/jadwalpanel"] },
       { to: "/nilaipanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaipanel", "/addnilai"] },
       { to: "/absensi", label: "Absensi", icon: HiOutlineClipboardCheck, match: ["/absensi"] },
+      { to: "/catatanwali", label: "Catatan Wali Kelas", icon: HiOutlineAnnotation, match: ["/catatanwali"] },
     ] },
     { section: "Konten & Pengaturan", items: [
       { to: "/pengumumanpanel", label: "Pengumuman", icon: HiOutlineSpeakerphone, match: ["/pengumumanpanel"] },
@@ -37,11 +39,14 @@ const MENUS = {
       { to: "/kegiatanpanel", label: "Kalender Kegiatan", icon: HiOutlineCalendar, match: ["/kegiatanpanel"] },
       { to: "/albumpanel", label: "Album Galeri", icon: HiOutlinePhotograph, match: ["/albumpanel"] },
       { to: "/ppdbpanel", label: "PPDB Online", icon: HiOutlineClipboardList, match: ["/ppdbpanel"] },
+      { to: "/whatsappanel", label: "WhatsApp Otomatis", icon: HiOutlineChatAlt2, match: ["/whatsappanel"] },
     ] },
     { section: "Keamanan", items: [
       { to: "/akun", label: "Auth", icon: HiOutlineKey, match: ["/akun"] },
       { to: "/notifikasi", label: "Notifikasi", icon: HiOutlineBell, match: ["/notifikasi"], badge: true },
       { to: "/logaktivitas", label: "Log Aktivitas", icon: HiOutlineShieldCheck, match: ["/logaktivitas"] },
+      { to: "/statuspanel", label: "Status Sistem", icon: HiOutlineChip, match: ["/statuspanel"] },
+      { to: "/cadangan", label: "Cadangan Data", icon: HiOutlineDatabase, match: ["/cadangan"] },
     ] },
   ],
   guru: [
@@ -52,6 +57,7 @@ const MENUS = {
       { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
       { to: "/absensi", label: "Absensi", icon: HiOutlineClipboardCheck, match: ["/absensi"] },
       { to: "/nilaispanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaispanel", "/addsnilai"] },
+      { to: "/catatanwali", label: "Catatan Wali Kelas", icon: HiOutlineAnnotation, match: ["/catatanwali"] },
     ] },
   ],
 }
@@ -119,6 +125,7 @@ function SidebarContent({ onNavigate, notif = 0 }) {
             <p className="truncate text-sm font-semibold text-slate-800">{name}</p>
             <p className="text-xs capitalize text-slate-500">{role}</p>
           </div>
+          <ThemeToggle className="h-9 w-9" />
           <button onClick={logout} aria-label="Keluar" title="Keluar"
             className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600">
             <HiOutlineLogout className="h-5 w-5" />

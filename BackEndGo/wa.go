@@ -21,7 +21,7 @@ import (
 var fonnteURL = "https://api.fonnte.com/send" // var agar bisa diganti pada uji
 
 const (
-	batasWaPerNomor  = 3 // pesan pendaftaran PPDB ke nomor yang sama per 24 jam (mencegah penyalahgunaan formulir publik)
+	batasWaPerNomor   = 3 // pesan pendaftaran PPDB ke nomor yang sama per 24 jam (mencegah penyalahgunaan formulir publik)
 	jendelaWaPerNomor = 24 * time.Hour
 )
 
@@ -87,10 +87,19 @@ func ringkasReason(reason string) string {
 
 // kirimFonnte mengirim satu pesan ke satu nomor (format 62...). Mengembalikan error berisi alasan yang bisa dibaca admin.
 func (a *App) kirimFonnte(ctx context.Context, target, pesan string) error {
+	return a.kirimFonnteBanyak(ctx, []string{target}, pesan, "")
+}
+
+// kirimFonnteBanyak mengirim pesan yang sama ke beberapa nomor sekaligus (dipisah koma, sesuai API Fonnte).
+// delay (detik, mis. "3") = jeda antarpesan yang diatur Fonnte agar pengiriman massal tidak tampak seperti spam.
+func (a *App) kirimFonnteBanyak(ctx context.Context, targets []string, pesan, delay string) error {
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	_ = mw.WriteField("target", target)
+	_ = mw.WriteField("target", strings.Join(targets, ","))
 	_ = mw.WriteField("message", pesan)
+	if delay != "" {
+		_ = mw.WriteField("delay", delay)
+	}
 	if err := mw.Close(); err != nil {
 		return err
 	}
@@ -251,7 +260,7 @@ func (a *App) waPendaftaran(nama, hp, nomor string) {
 
 // GET /api/wa/status
 func (a *App) waStatus(w http.ResponseWriter, r *http.Request) {
-	p, err := a.ambilPengaturan(r.Context(), "wa_otomatis")
+	p, err := a.ambilPengaturan(r.Context(), "wa_otomatis", "wa_absensi")
 	if err != nil {
 		serverError(w, err)
 		return
@@ -278,27 +287,38 @@ func (a *App) waStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, M{"tersedia": a.waAktif(), "otomatis": p["wa_otomatis"] != "0", "riwayat": riwayat})
+	writeJSON(w, http.StatusOK, M{"tersedia": a.waAktif(), "otomatis": p["wa_otomatis"] != "0", "absensi": p["wa_absensi"] != "0", "riwayat": riwayat})
 }
 
 // POST /api/wa/pengaturan — {"otomatis": true|false}
 func (a *App) waPengaturan(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Otomatis bool `json:"otomatis"`
+		Otomatis *bool `json:"otomatis"`
+		Absensi  *bool `json:"absensi"`
 	}
-	if err := decodeJSON(r, &in); err != nil {
+	if err := decodeJSON(r, &in); err != nil || (in.Otomatis == nil && in.Absensi == nil) {
 		fail(w, http.StatusBadRequest, "Permintaan tidak valid.")
 		return
 	}
-	nilai := "0"
-	if in.Otomatis {
-		nilai = "1"
+	hidup := map[bool]string{true: "dinyalakan", false: "dimatikan"}
+	simpan := func(kunci, label string, nilai bool) bool {
+		v := "0"
+		if nilai {
+			v = "1"
+		}
+		if err := a.setPengaturan(r.Context(), kunci, v); err != nil {
+			serverError(w, err)
+			return false
+		}
+		a.catat(r, "ubah", "whatsapp", label+" "+hidup[nilai])
+		return true
 	}
-	if err := a.setPengaturan(r.Context(), "wa_otomatis", nilai); err != nil {
-		serverError(w, err)
+	if in.Otomatis != nil && !simpan("wa_otomatis", "pengiriman otomatis", *in.Otomatis) {
 		return
 	}
-	a.catat(r, "ubah", "whatsapp", "pengiriman otomatis "+map[bool]string{true: "dinyalakan", false: "dimatikan"}[in.Otomatis])
+	if in.Absensi != nil && !simpan("wa_absensi", "notifikasi siswa alfa", *in.Absensi) {
+		return
+	}
 	ok(w, "Pengaturan WhatsApp disimpan", nil)
 }
 

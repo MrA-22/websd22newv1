@@ -73,7 +73,7 @@ export const deletePengumuman = (id) => del(`/pengumuman/${id}`).then(afterWrite
 // ===== ABSENSI =====
 export const getAbsensi = (kelas_id, tanggal) => get("/absensi", { query: { kelas_id, tanggal }, ttl: 0, force: true })
 export const simpanAbsensi = (data) => post("/absensi", data).then(afterWrite("/absensi"))
-export const getRekapAbsensi = (kelas_id, bulan) => get("/absensi/rekap", { query: { kelas_id, bulan }, ttl: 0, force: true })
+export const getRekapAbsensi = (kelas_id, bulan, periode) => get("/absensi/rekap", { query: { kelas_id, bulan, periode }, ttl: 0, force: true })
 export const getAbsensiSaya = (bulan) => get("/absensi-saya", { query: bulan ? { bulan } : undefined, ttl: 30000 })
 
 // ===== TAHAP 2 =====
@@ -134,6 +134,31 @@ export const bukaKunciAkun = (kunci) => post("/akun-terkunci/buka", { kunci })
 
 // ===== WhatsApp otomatis (Fonnte) =====
 export const getWaStatus = () => get("/wa/status", { ttl: 0, force: true })
-export const simpanWaPengaturan = (otomatis) => post("/wa/pengaturan", { otomatis })
+export const simpanWaPengaturan = (data) => post("/wa/pengaturan", data) // { otomatis?, absensi? }
 export const ujiWa = (nomor) => post("/wa/uji", { nomor })
+
+// ===== Cadangan, status sistem, pengaturan akademik, catatan wali, jadwal orang tua =====
+// Mengambil berkas biner dengan token (tidak bisa lewat tautan biasa); mengembalikan { blob, type, nama }.
+export async function ambilBlob(path) {
+  const token = getSession()?.token
+  const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store" })
+  if (!res.ok) {
+    let msg = "Gagal mengunduh berkas"
+    try { msg = (await res.json()).message || msg } catch { /* abaikan */ }
+    throw new ApiError(msg, res.status)
+  }
+  const cd = res.headers.get("Content-Disposition") || ""
+  return { blob: await res.blob(), type: res.headers.get("Content-Type") || "", nama: (/filename="?([^";]+)"?/.exec(cd) || [])[1] || "" }
+}
+export const unduhCadangan = () => ambilBlob("/cadangan/unduh")
+export const getCadanganStatus = () => get("/cadangan/status", { ttl: 0, force: true })
+export const simpanPengingatCadangan = (hari) => post("/cadangan/pengaturan", { pengingat_hari: hari })
+export const getStatusSistem = () => get("/status", { ttl: 0, force: true })
+export const getStatusRingkas = () => get("/status/ringkas", { ttl: 0, force: true })
+export const getAkademik = () => get("/akademik", { ttl: 0, force: true })
+export const simpanSemester = (data) => post("/akademik/semester", data)
+export const simpanSkala = (data) => post("/akademik/skala", data)
+export const getCatatanWali = (kelas_id) => get("/catatan-wali", { query: { kelas_id }, ttl: 0, force: true })
+export const simpanCatatanWali = (data) => post("/catatan-wali", data)
+export const getJadwalSaya = () => get("/jadwal-saya", { ttl: 60000 })
 

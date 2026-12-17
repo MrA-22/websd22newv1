@@ -2,17 +2,19 @@
 
 import { useState } from "react"
 import { HiOutlinePencil, HiOutlinePlus, HiOutlineSpeakerphone, HiOutlineTrash } from "react-icons/hi"
-import { addPengumuman, deletePengumuman, getPengumumanSemua, updatePengumuman } from "../lib/api"
+import { addPengumuman, deletePengumuman, getPengumumanSemua, getWaStatus, updatePengumuman } from "../lib/api"
 import { useQuery } from "../lib/hooks"
 import { fieldErrors, tanggal } from "../lib/format"
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, PageHeader, Select, Skeleton, Textarea, useToast } from "../components/ui"
 
-const KOSONG = { judul: "", isi: "", target: "semua", penting: false, berlaku_sampai: "" }
+const KOSONG = { judul: "", isi: "", target: "semua", penting: false, berlaku_sampai: "", kirim_wa: false }
 const TARGET = { semua: ["blue", "Semua"], guru: ["indigo", "Guru"], orangtua: ["green", "Orang tua"] }
 
 export default function PengumumanPanel() {
   const toast = useToast()
   const { data, loading, error, refetch, setData } = useQuery("/pengumuman/semua", getPengumumanSemua)
+  const wa = useQuery("/wa/status", getWaStatus)
+  const waOtomatis = !!(wa.data?.tersedia && wa.data?.otomatis)
   const [form, setForm] = useState(null) // { id?, ...field }
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
@@ -29,9 +31,15 @@ export default function PengumumanPanel() {
     setSaving(true)
     setErrors({})
     try {
-      const body = { judul: form.judul, isi: form.isi, target: form.target, penting: form.penting, berlaku_sampai: form.berlaku_sampai }
-      await (form.id ? updatePengumuman(form.id, body) : addPengumuman(body))
-      toast.success(form.id ? "Pengumuman diperbarui" : "Pengumuman diterbitkan")
+      const kirimWa = !form.id && waOtomatis && form.kirim_wa && form.target !== "guru"
+      const body = { judul: form.judul, isi: form.isi, target: form.target, penting: form.penting, berlaku_sampai: form.berlaku_sampai, kirim_wa: kirimWa }
+      const res = await (form.id ? updatePengumuman(form.id, body) : addPengumuman(body))
+      if (!form.id && res?.wa) {
+        if (res.wa.antrean > 0) toast.success(`Pengumuman diterbitkan. Sedang dikirim bertahap ke ${res.wa.antrean} nomor orang tua lewat WhatsApp.`)
+        else toast.info(`Pengumuman diterbitkan, tetapi WhatsApp tidak dikirim: ${res.wa.keterangan || "alasan tidak diketahui"}`)
+      } else {
+        toast.success(form.id ? "Pengumuman diperbarui" : "Pengumuman diterbitkan")
+      }
       setForm(null)
       refetch()
     } catch (err) {
@@ -108,6 +116,15 @@ export default function PengumumanPanel() {
               <input type="checkbox" checked={form.penting} onChange={set("penting")} className="h-4 w-4 rounded border-slate-300 text-blue-600" />
               Tandai sebagai penting (ditampilkan paling atas)
             </label>
+            {!form.id && waOtomatis && form.target !== "guru" && (
+              <label className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-slate-700">
+                <input type="checkbox" checked={form.kirim_wa} onChange={set("kirim_wa")} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600" />
+                <span>
+                  Kirim juga lewat WhatsApp ke orang tua
+                  <span className="block text-xs text-slate-500">Dikirim bertahap ke semua nomor orang tua yang valid dan tidak dapat dibatalkan. Hanya berlaku saat pengumuman dibuat, bukan saat diubah.</span>
+                </span>
+              </label>
+            )}
           </div>
         )}
       </Modal>

@@ -27,21 +27,23 @@ Kolom *Berkas* di tabel menunjukkan jumlah file yang sudah masuk.
 4. Jalankan ulang API. Buka **PPDB Online**: panel *WhatsApp otomatis (Fonnte)* berubah menjadi **Aktif**. Coba **Kirim uji** ke nomor sendiri.
 
 **Yang terkirim otomatis dari server (tanpa menekan kirim)**
-- Pendaftar mengirim formulir PPDB → konfirmasi berisi nomor pendaftaran dan cara cek status/unggah berkas.
-- Admin menekan **Simpan Status** (kotak centang *Kirim pemberitahuan WhatsApp otomatis*, aktif secara bawaan) → pesan sesuai status (menunggu / terverifikasi / diterima / ditolak) plus catatan admin.
-- Admin **Jadikan siswa** (kotak centang *Kabari orang tua lewat WhatsApp*) → pesan bahwa ananda resmi terdaftar, berisi kelas dan NISN. Sandi awal tidak dikirim lewat WhatsApp.
-- Hasil pengiriman muncul langsung sebagai pemberitahuan (terkirim atau alasan gagal), tercatat di panel *Pesan terakhir*, dan menu Log Aktivitas.
-- Saklar *Kirim pesan otomatis ke orang tua* di panel yang sama mematikan semua pengiriman otomatis. Selama token belum diisi, tombol *WhatsApp orang tua* tetap membuka WhatsApp untuk dikirim manual.
+- **PPDB**: konfirmasi saat pendaftar mengirim formulir; pesan status saat admin menekan **Simpan Status** (kotak centang, aktif bawaan); dan kabar resmi terdaftar saat **Jadikan siswa** (berisi kelas dan NISN; sandi awal tidak dikirim lewat WhatsApp).
+- **Siswa alfa**: saat guru/wali kelas menyimpan absensi **hari ini** dan ada siswa yang baru berstatus *alfa*, orang tuanya dikabari. Pesan dikirim **±3 menit kemudian dan hanya bila status masih alfa**, jadi salah klik yang cepat dikoreksi tidak sampai ke orang tua. Menyimpan ulang tidak mengirim ulang, dan mengisi absensi tanggal lampau tidak memicu pesan. Maksimal 3 pesan per nomor per 24 jam.
+- **Pengumuman**: di form pengumuman *baru* (target Semua atau Orang tua) ada kotak centang **Kirim juga lewat WhatsApp ke orang tua**, tidak aktif bawaan karena sifatnya siaran massal dan tidak bisa dibatalkan. Pesan disiarkan bertahap ke semua nomor orang tua yang valid (nomor kembar dari kakak-adik digabung; 20 nomor per permintaan dengan jeda 3 detik antarpesan dari Fonnte). Mengubah pengumuman yang sudah ada tidak mengirim ulang.
+- Hasil pengiriman muncul sebagai pemberitahuan, tercatat di halaman **WhatsApp Otomatis** (menu baru, tempat saklar, uji kirim, dan riwayat 15 pesan terakhir), dan di Log Aktivitas.
+- Saklar: *Kirim pesan otomatis ke orang tua* (utama) dan *Kabari orang tua saat siswa alfa*. Selama token belum diisi, tombol *WhatsApp orang tua* di PPDB tetap membuka WhatsApp untuk dikirim manual.
 
 **Perlindungan**
-- Konfirmasi pendaftaran ke satu nomor dibatasi 3 pesan per 24 jam, supaya formulir publik tidak bisa dipakai membanjiri nomor orang lain atau menghabiskan kuota.
+- Konfirmasi pendaftaran dan pesan alfa ke satu nomor dibatasi 3 pesan per 24 jam, supaya formulir publik tidak bisa dipakai membanjiri nomor orang lain atau menghabiskan kuota.
 - Nomor dinormalisasi (081…, +62…, 62… → 62…) dan nomor yang tidak masuk akal dilewati (tercatat sebagai *dilewati*).
 - Token hanya ada di server; nomor di riwayat disamarkan.
 
 **Perlu diketahui**
 - Status *terkirim* di sini berarti pesan **diterima Fonnte untuk diantrikan**. Pesan yang akhirnya gagal sampai di HP (nomor tidak punya WhatsApp, perangkat terputus) belum dilacak; cek riwayat di dashboard Fonnte.
 - Fonnte memiliki kuota/batas per paket dan bukan layanan resmi WhatsApp; kirim hanya ke orang yang memang mendaftar dan pakai nomor khusus sekolah agar nomor tidak mudah diblokir WhatsApp.
-- Bila perangkat Fonnte terputus atau kuota habis, status/data tetap tersimpan dan admin melihat alasan gagalnya.
+- Bila perangkat Fonnte terputus atau kuota habis, status/data tetap tersimpan dan admin melihat alasan gagalnya. Penyiaran pengumuman berhenti otomatis pada kegagalan permanen (token salah, perangkat terputus, kuota habis).
+- Pesan alfa menunggu ±3 menit di memori server; bila server dimulai ulang (mis. deploy) pada jeda itu, pesan tersebut tidak terkirim.
+- Pengumuman massal memakai kuota Fonnte sebanyak jumlah nomor orang tua; periksa kuota sebelum menyiarkan, dan pakai seperlunya agar nomor tidak dibatasi WhatsApp.
 - Belum diuji dengan akun Fonnte sungguhan (saya tidak punya token). Format permintaan mengikuti dokumentasi Fonnte dan diuji dengan server tiruan.
 
 **Perlu diketahui**
@@ -66,5 +68,50 @@ Backend dikompilasi (Go 1.27, modul pihak ketiga diganti stub), lolos `go vet`; 
 Frontend: sintaks dan semua import/ikon diperiksa otomatis. Belum diuji dengan database dan browser sungguhan, dan `next build` belum dijalankan.
 
 ## File
-Baru: `BackEndGo/handlers_throttle.go`, `BackEndGo/handlers_ppdb_berkas.go`, `BackEndGo/wa.go`
-Diubah: `BackEndGo/main.go`, `config.go`, `handlers_auth.go`, `handlers_ppdb.go`; `FrontEndNext/src/lib/api.js`, `lib/ppdb.js`, `views/PpdbHome.jsx`, `views/PpdbPanel.jsx`, `views/LogAktivitas.jsx`, `views/AdminHome.jsx`; `hapus_dummy_tahap3.sql`
+Baru: `BackEndGo/handlers_throttle.go`, `BackEndGo/handlers_ppdb_berkas.go`, `BackEndGo/wa.go`, `BackEndGo/wa_otomatis.go`, `FrontEndNext/src/views/WhatsAppPanel.jsx`, `FrontEndNext/src/app/(staff)/whatsappanel/page.jsx`
+Diubah: `BackEndGo/main.go`, `config.go`, `handlers_auth.go`, `handlers_ppdb.go`, `handlers_absensi.go`, `handlers_pengumuman.go`; `FrontEndNext/src/views/Absensi.jsx`, `views/PengumumanPanel.jsx`, `components/layout/AdminLayout.jsx`; `FrontEndNext/src/lib/api.js`, `lib/ppdb.js`, `views/PpdbHome.jsx`, `views/PpdbPanel.jsx`, `views/LogAktivitas.jsx`, `views/AdminHome.jsx`; `hapus_dummy_tahap3.sql`
+
+
+---
+
+# Tambahan: cadangan data, rapor & absensi lengkap, PWA, jadwal orang tua, mode gelap, status sistem
+
+Jalankan ulang `go run .`: tabel baru `catatan_wali` dan `catatan_error` dibuat otomatis. Tidak ada paket npm/Go baru.
+
+## 4. Cadangan data (menu *Cadangan Data*)
+- **Unduh Cadangan (ZIP)**: satu CSV per tabel (siswa, guru, kelas, jadwal, nilai, arsip nilai, absensi, catatan wali, pengumuman, kegiatan, prestasi, fasilitas, album, PPDB, artikel, identitas, pengaturan). CSV memakai titik koma + UTF-8, terbuka rapi di Excel/Google Sheets.
+- **Tidak ikut**: sandi/hash/token (kolom dibuang berdasarkan nama), berkas PPDB (akta, KK, pas foto), dan isi foto (hanya nama berkasnya).
+- **Pengingat**: pilih 3/7/14/30 hari atau mati. Bila terlambat, muncul peringatan di dashboard admin dan Status Sistem. Setiap unduhan tercatat di Log Aktivitas.
+- File ini berisi data pribadi siswa (nama, alamat, nomor HP orang tua). Simpan di tempat yang aman.
+- **Pemulihan belum otomatis**: mengembalikan data ke database dilakukan manual (impor CSV oleh pengembang). Database Supabase juga punya cadangan sendiri sesuai paket.
+
+## 5. Rapor & absensi yang lebih lengkap
+Buka **Profil Sekolah**; di bawah Bobot Nilai ada dua kartu baru:
+- **Tanggal Semester** (mulai dan berakhir). Dipakai rekap absensi per semester dan ringkasan kehadiran semester.
+- **Skala Predikat & Deskripsi Capaian**: batas nilai A/B/C (bawaan 90/80/70; di bawah C = D) dan teks deskripsi tiap predikat (bawaan sudah terisi, bisa diganti). *Saya belum tahu skala resmi sekolah, jadi bawaannya sama dengan rapor yang sudah ada; sesuaikan di sini.*
+- **Rekap absensi per semester**: menu Absensi → Rekap → Periode "Per semester" (butuh tanggal semester terisi).
+- **Catatan Wali Kelas** (menu baru, untuk admin dan guru yang menjadi wali kelas): satu catatan (maks. 500 karakter) per siswa, per tahun ajaran + semester di Profil Sekolah. Guru hanya bisa kelas yang ia wali.
+- **Rapor PDF** (tombol di portal orang tua) kini memuat predikat dan deskripsi capaian per mata pelajaran, rata-rata beserta predikatnya, kehadiran satu semester (bila tanggal semester diisi), catatan wali kelas, serta nama kepala sekolah dan NUPTK.
+- **Portal orang tua** menampilkan predikat + deskripsi di tiap nilai, ringkasan kehadiran semester, dan catatan wali kelas.
+- Mengubah skala tidak mengubah nilai tersimpan; predikat selalu dihitung dari skala yang berlaku saat ini. Jika tahun ajaran/semester di Profil Sekolah diganti, catatan semester sebelumnya tetap tersimpan tetapi tidak tampil di semester baru.
+
+## 6. Kenyamanan pengguna
+- **Jadwal pelajaran** kelas anak di portal orang tua (tab per hari, menandai hari ini).
+- **Pasang sebagai aplikasi (PWA)**: tombol *Pasang Aplikasi* muncul di menu situs dan portal orang tua (Android/Chrome). Di iPhone/iPad muncul petunjuk *Bagikan → Tambahkan ke Layar Utama*. Ikon dibuat dari logo Tut Wuri Handayani. Perlu **HTTPS** dan build produksi (`npm run build`); di `npm run dev` service worker sengaja tidak dipasang.
+  Service worker hanya menyimpan aset statis dan halaman offline. **Data API dan halaman dashboard tidak pernah disimpan**.
+- **Mode gelap**: tombol bulan/matahari di navbar, sidebar admin, dan portal orang tua. Bawaannya mengikuti pengaturan perangkat; pilihan disimpan di peramban. Implementasi: `src/app/dark.css`, disusun dari kelas warna yang benar-benar dipakai (kontras teks diperiksa ≥ 4,5:1 kecuali tanda "-" penanda kosong). Bila menambah kelas warna baru, tambahkan padanannya di berkas itu.
+
+## 7. Status Sistem (menu *Status Sistem*)
+Diperbarui otomatis tiap 30 detik. Menampilkan: ringkasan (baik / perlu perhatian / bahaya) dengan daftar peringatan; database (terhubung, waktu respons, ukuran, tabel terbesar); WhatsApp/Fonnte (perangkat terhubung atau terputus, paket, **sisa kuota**, pesan terkirim/gagal 24 jam); keamanan login (gagal 24 jam, akun terkunci); server (uptime, memori); cadangan; dan **galat server terakhir** (HTTP 5xx dan panic dengan metode, alamat, pesan, waktu; disimpan 14 hari di tabel `catatan_error`).
+- Banner di dashboard admin muncul bila ada hal yang perlu diperhatikan.
+- Profil perangkat Fonnte dibatasi frekuensinya oleh Fonnte, jadi hasilnya disimpan 60 detik.
+- Pesan galat dapat memuat potongan teks teknis; hanya admin yang bisa melihatnya. Alamat dicatat tanpa query string.
+
+## Pengujian
+`go test ./...` di `BackEndGo` menjalankan `fitur_test.go` (12 uji tanpa database/akun Fonnte): validasi, berkas PPDB, nomor WhatsApp, pengirim Fonnte (server tiruan), profil Fonnte, isi pesan, ekspor CSV + penyaringan kolom rahasia, pencatat galat (5xx dan panic), skala predikat.
+Sudah diperiksa: kompilasi dan `go vet`; 122 query SQL lolos parser PostgreSQL; seluruh rute terdaftar tanpa konflik dan endpoint admin menolak tanpa token; sintaks, impor, ikon, dan deklarasi ganda di 48 file frontend; kelas warna semuanya punya padanan mode gelap.
+**Belum diuji**: database dan akun Fonnte sungguhan, `next build`, serta tampilan di peramban (khususnya mode gelap, tata letak PDF rapor dengan kolom deskripsi, dan pemasangan PWA). Mohon dicoba dan kirim tangkapan layar atau pesan galat bila ada yang janggal.
+
+## File (putaran ini)
+Baru: `BackEndGo/{handlers_cadangan,handlers_status,handlers_pengaturan_akademik}.go`, `BackEndGo/fitur_test.go`; `FrontEndNext/src/{views/CadanganPanel,views/StatusPanel,views/CatatanWali}.jsx`, `components/{AkademikCards,JadwalSaya,ThemeToggle,PwaRegister,PasangAplikasi}.jsx`, `lib/{tema,pwa}.js`, `app/{manifest.js,dark.css}`, halaman `app/(staff)/{cadangan,statuspanel,catatanwali}/page.jsx`, `public/{sw.js,offline.html,icons/*}`
+Diubah: `BackEndGo/{main,util,handlers_siswa,handlers_absensi}.go`; `FrontEndNext/{next.config.mjs, src/app/{layout,providers}.jsx, src/lib/{api,exportRapor}.js, src/views/{Absensi,OrangTua,LatarSekolah,AdminHome,LogAktivitas}.jsx, src/components/layout/{Navbar,AdminLayout}.jsx}`
