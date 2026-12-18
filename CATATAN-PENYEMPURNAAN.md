@@ -97,9 +97,9 @@ Buka **Profil Sekolah**; di bawah Bobot Nilai ada dua kartu baru:
 
 ## 6. Kenyamanan pengguna
 - **Jadwal pelajaran** kelas anak di portal orang tua (tab per hari, menandai hari ini).
-- **Pasang sebagai aplikasi (PWA)**: tombol *Pasang Aplikasi* muncul di menu situs dan portal orang tua (Android/Chrome). Di iPhone/iPad muncul petunjuk *Bagikan → Tambahkan ke Layar Utama*. Ikon dibuat dari logo Tut Wuri Handayani. Perlu **HTTPS** dan build produksi (`npm run build`); di `npm run dev` service worker sengaja tidak dipasang.
+- **Pasang sebagai aplikasi (PWA)**: tombol *Pasang Aplikasi* muncul di footer situs dan portal orang tua (Android/Chrome). Di iPhone/iPad muncul petunjuk *Bagikan → Tambahkan ke Layar Utama*. Ikon dibuat dari logo Tut Wuri Handayani. Perlu **HTTPS** dan build produksi (`npm run build`); di `npm run dev` service worker sengaja tidak dipasang.
   Service worker hanya menyimpan aset statis dan halaman offline. **Data API dan halaman dashboard tidak pernah disimpan**.
-- **Mode gelap**: tombol bulan/matahari di navbar, sidebar admin, dan portal orang tua. Bawaannya mengikuti pengaturan perangkat; pilihan disimpan di peramban. Implementasi: `src/app/dark.css`, disusun dari kelas warna yang benar-benar dipakai (kontras teks diperiksa ≥ 4,5:1 kecuali tanda "-" penanda kosong). Bila menambah kelas warna baru, tambahkan padanannya di berkas itu.
+- **Mode gelap**: tombol bulan/matahari di dock navigasi, sidebar admin, dan portal orang tua. Bawaannya mengikuti pengaturan perangkat; pilihan disimpan di peramban. Implementasi: `src/app/dark.css`, disusun dari kelas warna yang benar-benar dipakai (kontras teks diperiksa ≥ 4,5:1 kecuali tanda "-" penanda kosong). Bila menambah kelas warna baru, tambahkan padanannya di berkas itu.
 
 ## 7. Status Sistem (menu *Status Sistem*)
 Diperbarui otomatis tiap 30 detik. Menampilkan: ringkasan (baik / perlu perhatian / bahaya) dengan daftar peringatan; database (terhubung, waktu respons, ukuran, tabel terbesar); WhatsApp/Fonnte (perangkat terhubung atau terputus, paket, **sisa kuota**, pesan terkirim/gagal 24 jam); keamanan login (gagal 24 jam, akun terkunci); server (uptime, memori); cadangan; dan **galat server terakhir** (HTTP 5xx dan panic dengan metode, alamat, pesan, waktu; disimpan 14 hari di tabel `catatan_error`).
@@ -115,3 +115,26 @@ Sudah diperiksa: kompilasi dan `go vet`; 122 query SQL lolos parser PostgreSQL; 
 ## File (putaran ini)
 Baru: `BackEndGo/{handlers_cadangan,handlers_status,handlers_pengaturan_akademik}.go`, `BackEndGo/fitur_test.go`; `FrontEndNext/src/{views/CadanganPanel,views/StatusPanel,views/CatatanWali}.jsx`, `components/{AkademikCards,JadwalSaya,ThemeToggle,PwaRegister,PasangAplikasi}.jsx`, `lib/{tema,pwa}.js`, `app/{manifest.js,dark.css}`, halaman `app/(staff)/{cadangan,statuspanel,catatanwali}/page.jsx`, `public/{sw.js,offline.html,icons/*}`
 Diubah: `BackEndGo/{main,util,handlers_siswa,handlers_absensi}.go`; `FrontEndNext/{next.config.mjs, src/app/{layout,providers}.jsx, src/lib/{api,exportRapor}.js, src/views/{Absensi,OrangTua,LatarSekolah,AdminHome,LogAktivitas}.jsx, src/components/layout/{Navbar,AdminLayout}.jsx}`
+
+
+---
+
+# Tambahan: dock navigasi, visi & misi di footer, prestasi di beranda
+
+**Navbar → dock melayang** (meniru navbar situs biografi): pil kaca di bawah layar dengan tombol ikon.
+- Isi: Beranda (logo sekolah) · Artikel · Galeri · Kalender · PPDB · Kontak │ Cari · Tema · Masuk. Item aktif menyala biru dan menampilkan labelnya (di layar ≥ 480 px); semua tombol punya label aksesibel dan tooltip.
+- **Cari** membuka kotak pencarian: mencocokkan halaman situs dan judul/penulis artikel langsung di perangkat (tanpa permintaan server per ketikan); Enter membuka hasil pertama.
+- **Masuk**: bila belum login, membuka menu kecil *Masuk Orang Tua* / *Masuk Admin / Guru*; bila sudah login menjadi tombol dashboard.
+- Di layar sangat sempit dock bisa digeser mendatar dan item aktif otomatis dibawa ke tengah. Dock tidak ikut tercetak.
+- Bilah atas yang menempel sudah **dihapus**; identitas sekolah tampil lewat logo di dock dan di footer. Tautan *Profil* dihapus dari navigasi.
+- Warna aksen memakai biru sekolah. Untuk aksen emas seperti situs biografi, ubah `--dock-aksen-1` dan `--dock-aksen-2` di bagian atas `src/app/dock.css`.
+
+**Footer**: tagline tetap *"Mewujudkan generasi cerdas…"* diganti **Visi** dan **Misi** (diambil dari menu *Halaman Profil* di admin; misi bernomor otomatis). Tagline lama hanya muncul bila visi/misi belum diisi. Ditambah tautan *Profil lengkap →* dan daftar tautan yang dilengkapi (Kalender, PPDB, Profil Sekolah), karena dock hanya berisi ikon. Kolom kontak, tombol WhatsApp, dan hak cipta tidak berubah.
+
+**Beranda**: bagian **Prestasi Sekolah** (6 prestasi terbaru dengan tahun, tingkat, dan peraih) tepat di bawah pengumuman; tersembunyi bila belum ada prestasi. Tautan *Lihat semua* membuka bagian prestasi di halaman Profil.
+
+Halaman `/profil` tetap ada (sejarah, seluruh prestasi, dan **fasilitas** hanya tampil di sana) dan dapat dibuka dari footer. Bila fasilitas/sejarah juga ingin ditaruh di beranda atau footer, tinggal dipindahkan.
+
+File baru: `components/layout/CariModal.jsx`, `components/PrestasiBeranda.jsx`, `lib/profil.js`, `app/dock.css`.
+Diubah: `components/layout/{Navbar,Footer}.jsx`, `components/ThemeToggle.jsx`, `views/{Home,ProfilHome}.jsx`, `app/(public)/{layout,page}.jsx`, `app/layout.jsx`.
+Belum diuji di peramban: tampilan dock (terutama di layar < 360 px dan mode gelap) dan jarak bawah halaman agar tidak tertutup dock.

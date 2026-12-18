@@ -2,13 +2,14 @@ import { Inter } from "next/font/google"
 import Providers from "./providers"
 import "./globals.css"
 import "./dark.css"
+import "./dock.css"
 import { SKRIP_TEMA } from "../lib/tema"
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" })
 
 export const metadata = {
-  title: { default: "SEKOLAH N R4", template: "%s · SEKOLAH N R4" },
-  description: "Website resmi SEKOLAH N R4: profil sekolah, artikel, galeri, dan informasi akademik.",
+  title: { default: "SD Negeri 22 Parepare", template: "%s · SD Negeri 22 Parepare" },
+  description: "Website resmi SD Negeri 22 Parepare: profil sekolah, artikel, galeri, dan informasi akademik.",
   icons: { icon: "/tutwuri.ico", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "SD Negeri 22", statusBarStyle: "default" },
 }

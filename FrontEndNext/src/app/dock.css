@@ -1,0 +1,60 @@
+/* Dock navigasi melayang di bawah layar (gaya "pil" dengan tombol ikon). Warna aksen: --dock-aksen-1/2. */
+:root { --dock-aksen-1: #2563eb; --dock-aksen-2: #4f46e5; }
+
+.dock {
+  position: fixed; left: 50%; bottom: max(0.75rem, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: 0.25rem; max-width: calc(100vw - 1rem); padding: 0.375rem; border-radius: 1.75rem;
+  background: rgb(255 255 255 / 0.85); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid rgb(226 232 240 / 0.9);
+  box-shadow: 0 12px 32px -10px rgb(15 23 42 / 0.3), 0 2px 6px rgb(15 23 42 / 0.06);
+}
+.dock-scroll { position: relative; display: flex; align-items: center; gap: 0.25rem; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.dock-scroll::-webkit-scrollbar { display: none; }
+.dock-util { position: relative; display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; }
+.dock-sep { flex-shrink: 0; width: 1px; height: 1.75rem; margin: 0 0.125rem; background: #e2e8f0; }
+
+.dock-item {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 0.5rem; height: 2.5rem; min-width: 2.5rem; padding: 0 0.5rem;
+  border: 0; border-radius: 1rem; background: #f1f5f9; color: #475569; font: inherit; font-size: 0.875rem; font-weight: 600; line-height: 1;
+  text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.dock-item:hover { background: #e2e8f0; color: #0f172a; }
+.dock-item:active { transform: scale(0.94); }
+.dock-item:focus-visible { outline: 2px solid var(--dock-aksen-1); outline-offset: 2px; }
+.dock-item svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
+.dock-item[aria-current="page"], .dock-item[aria-expanded="true"] {
+  background: linear-gradient(135deg, var(--dock-aksen-1), var(--dock-aksen-2)); color: #fff; box-shadow: 0 6px 14px -4px rgb(37 99 235 / 0.55);
+}
+.dock-label { display: none; white-space: nowrap; }
+
+.dock-logo { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 9999px; background: #fff; flex-shrink: 0; }
+.dock-logo img { width: 1.35rem; height: 1.35rem; object-fit: contain; }
+
+.dock-menu {
+  position: absolute; right: 0; bottom: calc(100% + 0.75rem); min-width: 12.5rem; padding: 0.375rem; border-radius: 1rem;
+  background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 16px 36px -10px rgb(15 23 42 / 0.3);
+}
+.dock-menu a { display: block; padding: 0.625rem 0.75rem; border-radius: 0.75rem; color: #334155; font-size: 0.875rem; font-weight: 500; text-decoration: none; }
+.dock-menu a:hover, .dock-menu a:focus-visible { background: #f1f5f9; color: #0f172a; outline: none; }
+
+@media (min-width: 480px) {
+  .dock-item[aria-current="page"] { padding: 0 0.875rem; }
+  .dock-item[aria-current="page"] .dock-label { display: inline; }
+}
+@media (min-width: 640px) {
+  .dock { gap: 0.375rem; padding: 0.4rem; }
+  .dock-item { height: 2.75rem; min-width: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) { .dock-item { transition: none; } }
+@media print { .dock { display: none; } }
+
+/* ---- mode gelap ---- */
+html.dark .dock { background: rgb(20 29 49 / 0.85); border-color: #2a3752; box-shadow: 0 12px 32px -10px rgb(0 0 0 / 0.6); }
+html.dark .dock-sep { background: #2a3752; }
+html.dark .dock-item { background: #1c2740; color: #cbd5e1; }
+html.dark .dock-item:hover { background: #263450; color: #f1f5f9; }
+html.dark .dock-item[aria-current="page"], html.dark .dock-item[aria-expanded="true"] { background: linear-gradient(135deg, var(--dock-aksen-1), var(--dock-aksen-2)); color: #fff; }
+html.dark .dock-menu { background: #141d31; border-color: #2a3752; box-shadow: 0 16px 36px -10px rgb(0 0 0 / 0.7); }
+html.dark .dock-menu a { color: #cbd5e1; }
+html.dark .dock-menu a:hover, html.dark .dock-menu a:focus-visible { background: #1c2740; color: #f1f5f9; }

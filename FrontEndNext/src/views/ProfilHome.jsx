@@ -2,17 +2,13 @@
 
 import { HiOutlineAcademicCap, HiOutlineLightBulb, HiOutlineOfficeBuilding, HiOutlineStar } from "react-icons/hi"
 import { getProfil } from "../lib/api"
+import { barisMisi, TINGKAT_WARNA } from "../lib/profil"
 import { useQuery } from "../lib/hooks"
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from "../components/ui"
 
-const TINGKAT_WARNA = { Sekolah: "slate", Kecamatan: "blue", "Kabupaten/Kota": "indigo", Provinsi: "amber", Nasional: "green", Internasional: "red" }
-
-// Baris misi: buang penomoran/bullet yang diketik admin agar tidak dobel dengan penomoran otomatis
-const barisMisi = (teks) => String(teks || "").split("\n").map((s) => s.trim().replace(/^(\d+[.)]|[-•*])\s*/, "")).filter(Boolean)
-
-function Bagian({ icon: Icon, judul, children }) {
+function Bagian({ icon: Icon, judul, id, children }) {
   return (
-    <section className="mb-10">
+    <section id={id} className="mb-10 scroll-mt-6">
       <h2 className="mb-4 flex items-center gap-2 text-xl font-bold text-slate-900">
         <Icon className="h-6 w-6 text-blue-600" aria-hidden="true" /> {judul}
       </h2>
@@ -62,7 +58,7 @@ export default function ProfilHome({ initial = null }) {
           )}
 
           {data.prestasi?.length > 0 && (
-            <Bagian icon={HiOutlineStar} judul="Prestasi">
+            <Bagian id="prestasi" icon={HiOutlineStar} judul="Prestasi">
               <ul className="space-y-3">
                 {data.prestasi.map((p) => (
                   <li key={p.id}>

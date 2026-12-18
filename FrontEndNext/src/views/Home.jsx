@@ -12,11 +12,12 @@ import {
   HiOutlineUsers,
   HiOutlineX,
 } from "react-icons/hi";
-import { getBeranda } from "../lib/api";
+import { getBeranda, getProfil } from "../lib/api";
 import { useQuery } from "../lib/hooks";
 import { tanggal } from "../lib/format";
 import { Avatar, Card, ErrorState, Skeleton } from "../components/ui";
 import PengumumanList from "../components/PengumumanList";
+import PrestasiBeranda from "../components/PrestasiBeranda";
 
 const SiswaChart = dynamic(() => import("../components/charts/SiswaChart"), {
   ssr: false,
@@ -325,7 +326,8 @@ function ArtikelModal({ artikel, onClose }) {
   );
 }
 
-export default function Home({ initial = null }) {
+export default function Home({ initial = null, initialProfil = null }) {
+  const profil = useQuery("/profil", getProfil, { persist: true, initialData: initialProfil })
   const { data, loading, error, refetch } = useQuery("/beranda", getBeranda, {
     persist: true,
     initialData: initial,
@@ -436,6 +438,8 @@ export default function Home({ initial = null }) {
       </section>
 
       <PengumumanList title="Pengumuman Sekolah" limit={3} />
+
+      <PrestasiBeranda prestasi={profil.data?.prestasi} />
 
       {/* ===== ARTIKEL & APARAT SEKOLAH ===== */}
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
