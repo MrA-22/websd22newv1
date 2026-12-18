@@ -129,7 +129,11 @@ Diubah: `BackEndGo/{main,util,handlers_siswa,handlers_absensi}.go`; `FrontEndNex
 - Bilah atas yang menempel sudah **dihapus**; identitas sekolah tampil lewat logo di dock dan di footer. Tautan *Profil* dihapus dari navigasi.
 - Warna aksen memakai biru sekolah. Untuk aksen emas seperti situs biografi, ubah `--dock-aksen-1` dan `--dock-aksen-2` di bagian atas `src/app/dock.css`.
 
-**Footer**: tagline tetap *"Mewujudkan generasi cerdas…"* diganti **Visi** dan **Misi** (diambil dari menu *Halaman Profil* di admin; misi bernomor otomatis). Tagline lama hanya muncul bila visi/misi belum diisi. Ditambah tautan *Profil lengkap →* dan daftar tautan yang dilengkapi (Kalender, PPDB, Profil Sekolah), karena dock hanya berisi ikon. Kolom kontak, tombol WhatsApp, dan hak cipta tidak berubah.
+**Footer** terbagi tiga bagian (hanya footer yang diubah):
+1. **Sejarah Sekolah** (teks dari menu *Halaman Profil* → Visi, Misi & Sejarah; ditampilkan hingga 6 baris, dengan tautan *Baca selengkapnya →* ke halaman Profil) dan tombol Pasang Aplikasi.
+2. **Visi & Misi** (misi bernomor otomatis).
+3. **Format footer awal, tidak diubah**: logo + nama sekolah + tagline, Tautan, dan Hubungi Kami (alamat, email, nomor ponsel, tombol Chat WhatsApp), disusun bertumpuk dalam satu kolom.
+Bagian 1 atau 2 otomatis disembunyikan bila belum diisi; bila keduanya kosong, footer tampil persis seperti footer awal (tiga kolom).
 
 **Beranda**: bagian **Prestasi Sekolah** (6 prestasi terbaru dengan tahun, tingkat, dan peraih) tepat di bawah pengumuman; tersembunyi bila belum ada prestasi. Tautan *Lihat semua* membuka bagian prestasi di halaman Profil.
 
