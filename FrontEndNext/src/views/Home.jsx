@@ -49,14 +49,15 @@ function getFullArticleText(a) {
 
 function ArtikelCard({ a, onSelect }) {
   const [imgErr, setImgErr] = useState(false);
+  const summary = a?.ringkasan || a?.deskripsi || a?.isi || a?.konten || "";
 
   return (
     <button
       type="button"
       onClick={() => onSelect?.(a)}
-      className="card group flex min-h-[116px] w-full shrink-0 flex-col overflow-hidden p-0 text-center transition hover:-translate-y-0.5 hover:shadow-lift sm:min-h-[120px] sm:flex-row sm:text-left"
+      className="card group flex min-h-[156px] w-full shrink-0 flex-col overflow-hidden p-0 text-left transition hover:-translate-y-0.5 hover:shadow-lift sm:min-h-[184px] sm:flex-row lg:min-h-[196px]"
     >
-      <div className="flex h-32 w-full shrink-0 items-center justify-center overflow-hidden bg-slate-100 p-2 sm:h-28 sm:w-28">
+      <div className="flex h-44 w-full shrink-0 items-center justify-center overflow-hidden bg-slate-100 p-2.5 sm:h-auto sm:w-44 md:w-48 lg:w-44 xl:w-48">
         {a?.foto_url && !imgErr ? (
           <img
             src={a.foto_url}
@@ -67,21 +68,28 @@ function ArtikelCard({ a, onSelect }) {
             className="h-full w-full rounded-xl object-cover transition duration-300 group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 text-3xl">
+          <div className="flex h-full w-full items-center justify-center rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 text-4xl">
             📰
           </div>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-center bg-white p-3.5 sm:p-4">
-        <h3 className="line-clamp-2 text-sm font-bold text-slate-900 sm:text-base">
-          {a?.judul || "Tanpa Judul"}
-        </h3>
-        <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-blue-600">
-          {tanggal(a?.tanggal_upload)}
-        </p>
-        <p className="mt-1.5 text-xs font-medium text-slate-500 group-hover:text-blue-600">
-          ... lihat selengkapnya
+      <div className="flex min-w-0 flex-1 flex-col justify-between bg-white p-4 sm:p-5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">
+            {tanggal(a?.tanggal_upload)}
+          </p>
+          <h3 className="mt-1 line-clamp-2 text-base font-bold leading-snug text-slate-900 sm:text-lg">
+            {a?.judul || "Tanpa Judul"}
+          </h3>
+          {summary && (
+            <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+              {summary}
+            </p>
+          )}
+        </div>
+        <p className="mt-3 text-xs font-semibold text-blue-600 group-hover:underline sm:text-sm">
+          Lihat selengkapnya →
         </p>
       </div>
     </button>
@@ -417,7 +425,7 @@ export default function Home({ initial = null, initialProfil = null }) {
     return { kepalaSekolah: kepsek, guruScrollList: lainnya };
   }, [guruList, id?.namakp_sekolah]);
 
-  const artikelList = (data?.artikel || []).slice(0, 6);
+  const artikelList = (data?.artikel || []).slice(0, 3);
 
   if (error && !data)
     return (
@@ -516,7 +524,7 @@ export default function Home({ initial = null, initialProfil = null }) {
               Belum ada artikel.
             </Card>
           ) : (
-            <div className="flex max-h-[420px] touch-pan-y overscroll-contain flex-col gap-3 overflow-y-auto pr-1.5 sm:max-h-[480px] [-webkit-overflow-scrolling:touch]">
+            <div className="flex flex-col gap-4">
               {artikelList.map((a, i) => (
                 <ArtikelCard
                   key={getArticleId(a) ?? i}
