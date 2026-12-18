@@ -1,0 +1,14 @@
+{
+  "name": "web-sd22-workspace",
+  "private": true,
+  "workspaces": [
+    "FrontEndNext"
+  ],
+  "scripts": {
+    "dev": "npm --prefix FrontEndNext run dev",
+    "build": "npm --prefix FrontEndNext run build",
+    "start": "npm --prefix FrontEndNext run start",
+    "lint": "npm --prefix FrontEndNext run lint",
+    "test": "npm --prefix FrontEndNext run test"
+  }
+}

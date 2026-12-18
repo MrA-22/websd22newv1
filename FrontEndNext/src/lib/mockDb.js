@@ -1,0 +1,903 @@
+// In-memory store untuk menjalankan aplikasi tanpa Go/PostgreSQL di lingkungan AI Studio.
+// Data awal diambil dari backup & skrip seed asli agar semua halaman publik dan panel admin/guru/orangtua berfungsi.
+
+const DEFAULT_AVATAR_GURU = "/uploads/Gambar_Guru/1796955307_b272c5.jpg"
+const DEFAULT_AVATAR_SISWA = "/uploads/Gambar_Siswa/1796952666_980cde.jpg"
+const DEFAULT_ARTIKEL_FOTO = "/uploads/Foto_Artikel/1796955997_cbc6ba.jpg"
+const DEFAULT_LATAR_FOTO = "/uploads/latar/1796952955_e68205.jpg"
+
+function createInitialState() {
+  const nowYear = new Date().getFullYear()
+  const today = new Date()
+  const isoDay = (offsetDays) => {
+    const d = new Date(today)
+    d.setDate(d.getDate() + offsetDays)
+    return d.toISOString().slice(0, 10)
+  }
+
+  const identitas = {
+    id: 1,
+    nama_sekolah: "SMA NEGERI R1",
+    namakp_sekolah: "Arif Rasyid",
+    nuptkkp: "13131311",
+    alamat_sekolah: "JLN DIMANA SAJA YANG PENTING SENANG",
+    email: "ariflgln@gmail.com",
+    noponsel: "081344195326",
+    tahun_ajaran: "2027/2028",
+    semester: "Semester 1",
+  }
+
+  const latar = [{ id: 1, gambar: "1796952955_e68205.jpg", url: DEFAULT_LATAR_FOTO }]
+
+  const kelas = [
+    { id_kelas: 1, nama_kelas: "1A", wali_kelas: "ina" },
+    { id_kelas: 2, nama_kelas: "2A", wali_kelas: "Arif Rasyid" },
+    { id_kelas: 3, nama_kelas: "1B", wali_kelas: "Siti Rahmawati, S.Pd." },
+    { id_kelas: 4, nama_kelas: "2B", wali_kelas: "Budi Santoso, S.Pd." },
+    { id_kelas: 5, nama_kelas: "3B", wali_kelas: "Maya Lestari, S.Pd." },
+    { id_kelas: 6, nama_kelas: "4B", wali_kelas: "Rudi Hartono, S.Pd." },
+  ]
+
+  const mapel = [
+    { id_mapel: 1, mapel: "Bahasa Jepang" },
+    { id_mapel: 2, mapel: "Informatika" },
+    { id_mapel: 3, mapel: "Bahasa Inggris" },
+    { id_mapel: 4, mapel: "Matematika" },
+    { id_mapel: 5, mapel: "PKN" },
+    { id_mapel: 6, mapel: "Bahasa Indonesia" },
+    { id_mapel: 7, mapel: "PJOK" },
+    { id_mapel: 8, mapel: "Seni Budaya" },
+    { id_mapel: 9, mapel: "IPS" },
+    { id_mapel: 10, mapel: "IPA" },
+  ]
+
+  const guru = [
+    {
+      id_guru: 10,
+      nuptk: "13131311",
+      nama_guru: "Arif Rasyid",
+      jabatan: "Kepala Sekolah",
+      mengajar: "Informatika",
+      tgll_guru: "1982-03-01",
+      alamat_guru: "Jl. Pendidikan Raya No. 1, Parepare",
+      nohp_guru: "081344195326",
+      foto_guru: "1796955307_b272c5.jpg",
+      foto_url: DEFAULT_AVATAR_GURU,
+    },
+    {
+      id_guru: 18,
+      nuptk: "131313",
+      nama_guru: "Ina Kartika, S.Pd.",
+      jabatan: "Guru",
+      mengajar: "Bahasa Inggris",
+      tgll_guru: "1992-03-24",
+      alamat_guru: "Jl. Pendidikan No. 10, Parepare",
+      nohp_guru: "081234560010",
+      foto_guru: "1796955307_b272c5.jpg",
+      foto_url: DEFAULT_AVATAR_GURU,
+    },
+    {
+      id_guru: 19,
+      nuptk: "9900000000000001",
+      nama_guru: "Siti Rahmawati, S.Pd.",
+      jabatan: "Guru",
+      mengajar: "Matematika",
+      tgll_guru: "1985-04-12",
+      alamat_guru: "Jl. Pendidikan No. 1, Parepare",
+      nohp_guru: "081234560001",
+      foto_guru: "",
+      foto_url: "",
+    },
+    {
+      id_guru: 20,
+      nuptk: "9900000000000002",
+      nama_guru: "Budi Santoso, S.Pd.",
+      jabatan: "Guru",
+      mengajar: "Bahasa Indonesia",
+      tgll_guru: "1983-09-23",
+      alamat_guru: "Jl. Pendidikan No. 2, Parepare",
+      nohp_guru: "081234560002",
+      foto_guru: "",
+      foto_url: "",
+    },
+    {
+      id_guru: 21,
+      nuptk: "9900000000000003",
+      nama_guru: "Maya Lestari, S.Pd.",
+      jabatan: "Guru",
+      mengajar: "Bahasa Inggris",
+      tgll_guru: "1990-01-15",
+      alamat_guru: "Jl. Pendidikan No. 3, Parepare",
+      nohp_guru: "081234560003",
+      foto_guru: "",
+      foto_url: "",
+    },
+    {
+      id_guru: 22,
+      nuptk: "9900000000000004",
+      nama_guru: "Rudi Hartono, S.Pd.",
+      jabatan: "Guru",
+      mengajar: "Bahasa Inggris",
+      tgll_guru: "1988-06-30",
+      alamat_guru: "Jl. Pendidikan No. 4, Parepare",
+      nohp_guru: "081234560004",
+      foto_guru: "",
+      foto_url: "",
+    },
+    {
+      id_guru: 23,
+      nuptk: "9900000000000005",
+      nama_guru: "Dewi Anggraini, S.Pd.",
+      jabatan: "Guru",
+      mengajar: "IPA",
+      tgll_guru: "1987-11-05",
+      alamat_guru: "Jl. Pendidikan No. 5, Parepare",
+      nohp_guru: "081234560005",
+      foto_guru: "",
+      foto_url: "",
+    },
+    {
+      id_guru: 24,
+      nuptk: "9900000000000006",
+      nama_guru: "Ahmad Fauzi, S.Pd.",
+      jabatan: "Guru",
+      mengajar: "IPS",
+      tgll_guru: "1984-02-18",
+      alamat_guru: "Jl. Pendidikan No. 6, Parepare",
+      nohp_guru: "081234560006",
+      foto_guru: "",
+      foto_url: "",
+    },
+    {
+      id_guru: 25,
+      nuptk: "9900000000000007",
+      nama_guru: "Nurhaliza, S.Pd.I",
+      jabatan: "Guru",
+      mengajar: "PKN",
+      tgll_guru: "1991-08-09",
+      alamat_guru: "Jl. Pendidikan No. 7, Parepare",
+      nohp_guru: "081234560007",
+      foto_guru: "",
+      foto_url: "",
+    },
+    {
+      id_guru: 26,
+      nuptk: "9900000000000008",
+      nama_guru: "Andi Mappanyukki, S.Sn.",
+      jabatan: "Guru",
+      mengajar: "Seni Budaya",
+      tgll_guru: "1986-12-27",
+      alamat_guru: "Jl. Pendidikan No. 8, Parepare",
+      nohp_guru: "081234560008",
+      foto_guru: "",
+      foto_url: "",
+    },
+    {
+      id_guru: 27,
+      nuptk: "9900000000000009",
+      nama_guru: "Hendra Wijaya, S.Or.",
+      jabatan: "Guru",
+      mengajar: "PJOK",
+      tgll_guru: "1989-03-14",
+      alamat_guru: "Jl. Pendidikan No. 9, Parepare",
+      nohp_guru: "081234560009",
+      foto_guru: "",
+      foto_url: "",
+    },
+  ]
+
+  const siswaSeeds = [
+    ["9000000001", "Ahmad Rizky", "2018-02-04", 3],
+    ["9000000002", "Aisyah Putri", "2018-03-07", 3],
+    ["9000000003", "Budi Pratama", "2018-04-10", 3],
+    ["9000000004", "Bella Safitri", "2018-05-13", 3],
+    ["9000000009", "Ahmad Alfarizi", "2017-10-01", 4],
+    ["9000000010", "Aisyah Alfarizi", "2017-11-04", 4],
+    ["9000000011", "Budi Alfarizi", "2017-12-07", 4],
+    ["9000000012", "Bella Alfarizi", "2017-01-10", 4],
+    ["9000000017", "Ahmad Kusuma", "2016-06-25", 5],
+    ["9000000018", "Aisyah Kusuma", "2016-07-01", 5],
+    ["9000000019", "Budi Kusuma", "2016-08-04", 5],
+    ["9000000020", "Bella Kusuma", "2016-09-07", 5],
+    ["9000000025", "Ahmad Hidayat", "2015-02-22", 6],
+    ["9000000026", "Aisyah Hidayat", "2015-03-25", 6],
+    ["9000000027", "Budi Hidayat", "2015-04-01", 6],
+    ["9000000028", "Bella Hidayat", "2015-05-04", 6],
+    ["9000000101", "Nadia Zahra", "2018-01-15", 1],
+    ["9000000102", "Fajar Maulana", "2018-06-20", 1],
+    ["9000000201", "Rania Salsabila", "2017-08-12", 2],
+    ["9000000202", "Bagas Saputra", "2017-09-18", 2],
+  ]
+
+  const siswa = siswaSeeds.map(([nisn, nama_siswa, tgll_siswa, id_kelas], i) => {
+    const k = kelas.find((x) => x.id_kelas === id_kelas)
+    return {
+      id_siswa: i + 1,
+      nisn,
+      nama_siswa,
+      tgll_siswa,
+      alamat: `Jl. Melati No. ${i + 1}, Parepare`,
+      nohp_ortu: `0852000000${String(i + 1).padStart(2, "0")}`,
+      foto_siswa: i === 0 ? "1796952666_980cde.jpg" : "",
+      foto_url: i === 0 ? DEFAULT_AVATAR_SISWA : "",
+      id_kelas,
+      nama_kelas: k?.nama_kelas || "",
+    }
+  })
+
+  const artikel = [
+    {
+      id_artikel: 29,
+      judul: "Kegiatan Belajar Aktif & Kreatif di Semester Baru",
+      penulis: "Arif Rasyid",
+      tanggal_upload: isoDay(-2),
+      ringkasan:
+        "Para siswa mengikuti pembelajaran interaktif berbasis proyek untuk meningkatkan kreativitas, literasi, dan kerja sama di kelas.",
+      isi: "Para siswa mengikuti pembelajaran interaktif berbasis proyek untuk meningkatkan kreativitas, literasi, dan kerja sama di kelas.\n\nGuru mendampingi setiap kelompok dalam menyusun karya dan mempresentasikan hasilnya di depan kelas dengan penuh percaya diri.",
+      foto_artikel: "1796955997_cbc6ba.jpg",
+      foto_url: DEFAULT_ARTIKEL_FOTO,
+    },
+    {
+      id_artikel: 30,
+      judul: "Pembiasaan Literasi Pagi dan Kebersihan Lingkungan Sekolah",
+      penulis: "Siti Rahmawati, S.Pd.",
+      tanggal_upload: isoDay(-7),
+      ringkasan:
+        "Program literasi 15 menit sebelum pelajaran dimulai serta aksi Jumat Bersih terus menumbuhkan budaya positif di sekolah.",
+      isi: "Program literasi 15 menit sebelum pelajaran dimulai serta aksi Jumat Bersih terus menumbuhkan budaya positif di sekolah.\n\nSeluruh warga sekolah turut berpartisipasi menjaga kenyamanan ruang kelas dan taman belajar.",
+      foto_artikel: "1796955997_cbc6ba.jpg",
+      foto_url: DEFAULT_ARTIKEL_FOTO,
+    },
+    {
+      id_artikel: 31,
+      judul: "Persiapan Lomba Cerdas Cermat Tingkat Kecamatan",
+      penulis: "Budi Santoso, S.Pd.",
+      tanggal_upload: isoDay(-14),
+      ringkasan:
+        "Tim perwakilan sekolah rutin berlatih bersama guru pembimbing untuk menghadapi lomba cerdas cermat antar sekolah.",
+      isi: "Tim perwakilan sekolah rutin berlatih bersama guru pembimbing untuk menghadapi lomba cerdas cermat antar sekolah.\n\nLatihan mencakup materi Matematika, IPA, Bahasa Indonesia, dan wawasan kebangsaan.",
+      foto_artikel: "",
+      foto_url: "",
+    },
+  ]
+
+  const pengumuman = [
+    {
+      id: 1,
+      judul: "Rapat Orang Tua Murid",
+      isi: "Diundang seluruh orang tua/wali murid pada hari Sabtu pukul 09.00 WITA di aula sekolah.\nAgenda: evaluasi belajar semester dan rencana kegiatan.",
+      target: "orangtua",
+      penting: true,
+      berlaku_sampai: isoDay(14),
+      dibuat_oleh: "Admin",
+      dibuat: isoDay(-1),
+    },
+    {
+      id: 2,
+      judul: "Selamat Datang di Website Resmi Sekolah",
+      isi: "Website sekolah kini dilengkapi informasi akademik, kalender kegiatan, galeri, pengumuman, PPDB online, serta Portal Orang Tua.",
+      target: "semua",
+      penting: false,
+      berlaku_sampai: null,
+      dibuat_oleh: "Admin",
+      dibuat: isoDay(-3),
+    },
+  ]
+
+  const profil = {
+    visi: "Terwujudnya peserta didik yang beriman, cerdas, berkarakter, dan berprestasi.",
+    misi: [
+      "Menanamkan nilai iman, takwa, dan akhlak mulia.",
+      "Mengembangkan pembelajaran yang aktif, kreatif, dan menyenangkan.",
+      "Membiasakan budaya disiplin, bersih, dan gotong royong.",
+      "Menumbuhkan prestasi akademik dan nonakademik.",
+    ].join("\n"),
+    sejarah:
+      "Sekolah ini berdiri untuk melayani pendidikan bagi masyarakat sekitar dan terus berkembang dari tahun ke tahun dalam mutu pembelajaran maupun sarana prasarana.",
+    prestasi: [
+      {
+        id: 1,
+        judul: "Juara 1 Lomba Cerdas Cermat",
+        tingkat: "Kecamatan",
+        tahun: nowYear,
+        peraih: "Tim Sekolah",
+        deskripsi: "Lomba Cerdas Cermat tingkat kecamatan",
+      },
+      {
+        id: 2,
+        judul: "Juara 2 Lomba Menyanyi Solo",
+        tingkat: "Kabupaten/Kota",
+        tahun: nowYear - 1,
+        peraih: "Perwakilan Siswa",
+        deskripsi: "Festival seni siswa tingkat kota",
+      },
+      {
+        id: 3,
+        judul: "Juara Harapan 1 Olimpiade Matematika",
+        tingkat: "Provinsi",
+        tahun: nowYear - 2,
+        peraih: "Perwakilan Siswa",
+        deskripsi: "Kompetisi Sains Tingkat Provinsi",
+      },
+    ],
+    fasilitas: [
+      {
+        id: 1,
+        nama: "Perpustakaan",
+        deskripsi: "Koleksi buku bacaan dan pelajaran dengan ruang baca yang nyaman.",
+        foto_url: DEFAULT_ARTIKEL_FOTO,
+      },
+      {
+        id: 2,
+        nama: "Lapangan Olahraga",
+        deskripsi: "Dipakai untuk upacara, senam pagi, dan kegiatan olahraga siswa.",
+        foto_url: DEFAULT_LATAR_FOTO,
+      },
+      {
+        id: 3,
+        nama: "Musala",
+        deskripsi: "Tempat ibadah dan pembinaan kegiatan keagamaan siswa.",
+        foto_url: "",
+      },
+    ],
+  }
+
+  const kegiatan = [
+    {
+      id: 1,
+      judul: "Upacara Bendera",
+      deskripsi: "Seluruh siswa mengenakan seragam lengkap.",
+      jenis: "kegiatan",
+      mulai: isoDay(3),
+      selesai: null,
+      lokasi: "Lapangan sekolah",
+    },
+    {
+      id: 2,
+      judul: "Penilaian Tengah Semester",
+      deskripsi: "Jadwal per kelas dibagikan wali kelas.",
+      jenis: "ujian",
+      mulai: isoDay(7),
+      selesai: isoDay(11),
+      lokasi: "Ruang kelas",
+    },
+    {
+      id: 3,
+      judul: "Rapat Orang Tua",
+      deskripsi: "Pembagian laporan belajar dan diskusi program sekolah.",
+      jenis: "rapat",
+      mulai: isoDay(14),
+      selesai: null,
+      lokasi: "Aula",
+    },
+    {
+      id: 4,
+      judul: "Libur Akhir Semester",
+      deskripsi: "Pembelajaran dimulai kembali sesuai kalender pendidikan.",
+      jenis: "libur",
+      mulai: isoDay(21),
+      selesai: isoDay(28),
+      lokasi: "",
+    },
+  ]
+
+  const album = [
+    {
+      id: 1,
+      judul: "Kegiatan Pembelajaran & Ekstrakurikuler",
+      deskripsi: "Dokumentasi aktivitas belajar mengajar dan kegiatan siswa di sekolah.",
+      tanggal: isoDay(-5),
+      cover_url: DEFAULT_ARTIKEL_FOTO,
+      jumlah_foto: 2,
+      foto: [
+        { id: 1, url: DEFAULT_ARTIKEL_FOTO, keterangan: "Aktivitas belajar di kelas" },
+        { id: 2, url: DEFAULT_LATAR_FOTO, keterangan: "Lingkungan sekolah" },
+      ],
+    },
+  ]
+
+  const nilai = []
+  let nid = 1
+  for (const s of siswa.slice(0, 8)) {
+    for (const m of mapel.slice(0, 6)) {
+      const tugas = 76 + ((s.id_siswa * 3 + m.id_mapel * 7) % 20)
+      const uts = 74 + ((s.id_siswa * 5 + m.id_mapel * 3) % 22)
+      const uas = 78 + ((s.id_siswa * 2 + m.id_mapel * 5) % 20)
+      const akhir = Math.round(tugas * 0.3 + uts * 0.3 + uas * 0.4)
+      nilai.push({
+        id: nid++,
+        id_siswa: s.id_siswa,
+        nama_siswa: s.nama_siswa,
+        nisn: s.nisn,
+        id_kelas: s.id_kelas,
+        nama_kelas: s.nama_kelas,
+        id_mapel: m.id_mapel,
+        mapel: m.mapel,
+        nilai: akhir,
+        nilai_tugas: tugas,
+        nilai_uts: uts,
+        nilai_uas: uas,
+      })
+    }
+  }
+
+  const jadwal = [
+    { id: 1, kelas_id: 3, nama_kelas: "1B", mapel_id: 4, mapel: "Matematika", guru_id: 19, nama_guru: "Siti Rahmawati, S.Pd.", hari: "Senin", jam_mulai: "07:30", jam_selesai: "08:10" },
+    { id: 2, kelas_id: 3, nama_kelas: "1B", mapel_id: 6, mapel: "Bahasa Indonesia", guru_id: 20, nama_guru: "Budi Santoso, S.Pd.", hari: "Senin", jam_mulai: "08:10", jam_selesai: "08:50" },
+    { id: 3, kelas_id: 3, nama_kelas: "1B", mapel_id: 3, mapel: "Bahasa Inggris", guru_id: 21, nama_guru: "Maya Lestari, S.Pd.", hari: "Selasa", jam_mulai: "07:30", jam_selesai: "08:10" },
+    { id: 4, kelas_id: 3, nama_kelas: "1B", mapel_id: 10, mapel: "IPA", guru_id: 23, nama_guru: "Dewi Anggraini, S.Pd.", hari: "Rabu", jam_mulai: "08:50", jam_selesai: "09:30" },
+    { id: 5, kelas_id: 4, nama_kelas: "2B", mapel_id: 6, mapel: "Bahasa Indonesia", guru_id: 20, nama_guru: "Budi Santoso, S.Pd.", hari: "Kamis", jam_mulai: "07:30", jam_selesai: "08:10" },
+    { id: 6, kelas_id: 1, nama_kelas: "1A", mapel_id: 2, mapel: "Informatika", guru_id: 10, nama_guru: "Arif Rasyid", hari: "Senin", jam_mulai: "07:30", jam_selesai: "08:10" },
+  ]
+
+  const ppdb = [
+    {
+      id: 1,
+      nomor: `PPDB-${nowYear}-0001`,
+      tahun: String(nowYear),
+      nama: "Calon Siswa Satu",
+      nisn: "",
+      tempat_lahir: "Parepare",
+      tgl_lahir: "2019-03-14",
+      jenis_kelamin: "L",
+      alamat: "Jl. Contoh No. 1",
+      asal_sekolah: "TK Harapan",
+      nama_ortu: "Orang Tua Satu",
+      hp_ortu: "081200000001",
+      status: "menunggu",
+      catatan: "",
+      dibuat: isoDay(-2),
+    },
+    {
+      id: 2,
+      nomor: `PPDB-${nowYear}-0002`,
+      tahun: String(nowYear),
+      nama: "Calon Siswa Dua",
+      nisn: "9100000002",
+      tempat_lahir: "Parepare",
+      tgl_lahir: "2019-07-02",
+      jenis_kelamin: "P",
+      alamat: "Jl. Contoh No. 2",
+      asal_sekolah: "TK Melati",
+      nama_ortu: "Orang Tua Dua",
+      hp_ortu: "081200000002",
+      status: "diterima",
+      catatan: "Silakan daftar ulang sesuai jadwal dari sekolah.",
+      dibuat: isoDay(-5),
+    },
+  ]
+
+  return {
+    identitas,
+    latar,
+    kelas,
+    mapel,
+    guru,
+    siswa,
+    artikel,
+    pengumuman,
+    profil,
+    kegiatan,
+    album,
+    nilai,
+    jadwal,
+    ppdb,
+    ppdbInfo: {
+      buka: true,
+      tahun: String(nowYear),
+      info: "Pendaftaran dibuka sampai kuota terpenuhi.\nBerkas yang disiapkan saat verifikasi: akta kelahiran, kartu keluarga, dan pas foto 3x4.",
+    },
+    bobot: { tugas: 30, uts: 30, uas: 40 },
+    skala: { a: 85, b: 75, c: 65 },
+    absensi: [],
+    catatanWali: [],
+    admins: [{ id: 1, username: "arif" }, { id: 2, username: "admin" }],
+    notifikasi: [],
+    logs: [
+      { id: 1, waktu: new Date().toISOString(), pelaku: "admin (arif)", aksi: "login", objek: "akun", detail: "Sesi aktif" },
+    ],
+    kenaikanRiwayat: [],
+    wa: { aktif: false, otomatis: false, absensi: false, terhubung: false },
+    cadangan: { terakhir_unduh: new Date().toISOString(), pengingat_hari: 7 },
+    nextId: 500,
+  }
+}
+
+export function getDb() {
+  if (!globalThis.__sd22MockDb) {
+    globalThis.__sd22MockDb = createInitialState()
+  }
+  return globalThis.__sd22MockDb
+}
+
+function makeToken(payload) {
+  return Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 43200 * 1000 })).toString("base64url")
+}
+
+export function parseToken(authHeader) {
+  if (!authHeader?.startsWith("Bearer ")) return null
+  try {
+    const raw = authHeader.slice(7)
+    return JSON.parse(Buffer.from(raw, "base64url").toString("utf8"))
+  } catch {
+    return null
+  }
+}
+
+function sortGuru(list) {
+  return [...list].sort((a, b) => {
+    const aKep = /kepala\s*sekolah/i.test(a.jabatan || "") ? 0 : 1
+    const bKep = /kepala\s*sekolah/i.test(b.jabatan || "") ? 0 : 1
+    if (aKep !== bKep) return aKep - bKep
+    return (a.nama_guru || "").localeCompare(b.nama_guru || "")
+  })
+}
+
+function getBerandaData(db) {
+  const perKelasMap = new Map()
+  for (const k of db.kelas) perKelasMap.set(k.id_kelas, { kelas: k.nama_kelas, total: 0 })
+  for (const s of db.siswa) {
+    if (perKelasMap.has(s.id_kelas)) perKelasMap.get(s.id_kelas).total += 1
+  }
+  return {
+    identitas: db.identitas,
+    latar: db.latar.map((l) => ({ id: l.id, url: l.url })),
+    guru: sortGuru(db.guru).map((g) => ({
+      id_guru: g.id_guru,
+      nama_guru: g.nama_guru,
+      mengajar: g.mengajar,
+      foto_guru: g.foto_guru,
+      foto_url: g.foto_url,
+      jabatan: g.jabatan,
+    })),
+    artikel: [...db.artikel]
+      .sort((a, b) => String(b.tanggal_upload).localeCompare(String(a.tanggal_upload)) || b.id_artikel - a.id_artikel)
+      .slice(0, 12),
+    stats: {
+      siswa: db.siswa.length,
+      guru: db.guru.length,
+      kelas: db.kelas.length,
+      mapel: db.mapel.length,
+    },
+    siswa_per_kelas: [...perKelasMap.values()],
+  }
+}
+
+export async function handleMockRequest(method, rawPath, { query = {}, body = null, formData = null, authHeader = "" } = {}) {
+  const db = getDb()
+  const path = "/" + String(rawPath || "").replace(/^\/+|\/+$/g, "")
+  const user = parseToken(authHeader)
+  const nextId = () => ++db.nextId
+
+  const field = (name, fallback = "") => {
+    if (formData) {
+      const v = formData.get(name)
+      return typeof v === "string" ? v : fallback
+    }
+    if (body && typeof body === "object" && body[name] !== undefined) return String(body[name])
+    return fallback
+  }
+
+  // ===== PUBLIC READS =====
+  if (method === "GET" && path === "/beranda") return { status: 200, data: getBerandaData(db) }
+  if (method === "GET" && path === "/identitas") return { status: 200, data: db.identitas }
+  if (method === "GET" && path === "/latar") return { status: 200, data: db.latar }
+  if (method === "GET" && path === "/profil") return { status: 200, data: db.profil }
+  if (method === "GET" && path === "/artikel") return { status: 200, data: db.artikel }
+  if (method === "GET" && /^\/artikel\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const found = db.artikel.find((a) => a.id_artikel === id)
+    return found ? { status: 200, data: found } : { status: 404, data: { message: "Artikel tidak ditemukan" } }
+  }
+  if (method === "GET" && path === "/guru") return { status: 200, data: sortGuru(db.guru) }
+  if (method === "GET" && /^\/guru\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const found = db.guru.find((g) => g.id_guru === id)
+    return found ? { status: 200, data: found } : { status: 404, data: { message: "Guru tidak ditemukan" } }
+  }
+  if (method === "GET" && path === "/pengumuman") {
+    return { status: 200, data: db.pengumuman.filter((p) => !p.berlaku_sampai || p.berlaku_sampai >= new Date().toISOString().slice(0, 10)) }
+  }
+  if (method === "GET" && path === "/pengumuman/semua") return { status: 200, data: db.pengumuman }
+  if (method === "GET" && path === "/kegiatan") return { status: 200, data: db.kegiatan }
+  if (method === "GET" && path === "/album") {
+    return {
+      status: 200,
+      data: db.album.map(({ foto, ...rest }) => ({ ...rest, jumlah_foto: foto?.length || rest.jumlah_foto || 0 })),
+    }
+  }
+  if (method === "GET" && /^\/album\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const found = db.album.find((a) => a.id === id)
+    return found ? { status: 200, data: found } : { status: 404, data: { message: "Album tidak ditemukan" } }
+  }
+  if (method === "GET" && path === "/ppdb/info") return { status: 200, data: db.ppdbInfo }
+
+  // ===== AUTH =====
+  if (method === "POST" && path === "/login") {
+    const username = String(body?.username || "").trim()
+    const password = String(body?.password || "")
+    const portal = String(body?.portal || "").toLowerCase()
+    if (!username || !password) {
+      return { status: 422, data: { message: "Username/NISN dan sandi wajib diisi." } }
+    }
+    if (portal === "orangtua") {
+      const s = db.siswa.find((x) => x.nisn === username)
+      if (!s) return { status: 401, data: { message: "NISN atau sandi salah." } }
+      const token = makeToken({ role: "siswa", id: s.id_siswa, name: s.nama_siswa })
+      return { status: 200, data: { status: "success", role: "siswa", token, expires_in: 43200, data: s } }
+    }
+    const admin = db.admins.find((a) => a.username.toLowerCase() === username.toLowerCase())
+    if (admin) {
+      const token = makeToken({ role: "admin", id: admin.id, name: admin.username })
+      return { status: 200, data: { status: "success", role: "admin", token, expires_in: 43200, data: admin } }
+    }
+    const g = db.guru.find(
+      (x) => String(x.nuptk) === username || x.nama_guru.toLowerCase() === username.toLowerCase()
+    )
+    if (g) {
+      const token = makeToken({ role: "guru", id: g.id_guru, name: g.nama_guru })
+      return { status: 200, data: { status: "success", role: "guru", token, expires_in: 43200, data: g } }
+    }
+    return { status: 401, data: { message: "Username atau password salah." } }
+  }
+
+  if (method === "GET" && path === "/me") {
+    if (!user) return { status: 401, data: { message: "Sesi berakhir" } }
+    return { status: 200, data: { status: "success", role: user.role, id: user.id, name: user.name } }
+  }
+
+  // ===== STAFF / ORTU DASHBOARD & ACADEMIC =====
+  if (method === "GET" && path === "/dashboard") {
+    const beranda = getBerandaData(db)
+    return {
+      status: 200,
+      data: {
+        total_siswa: db.siswa.length,
+        total_guru: db.guru.length,
+        total_kelas: db.kelas.length,
+        total_mapel: db.mapel.length,
+        total_artikel: db.artikel.length,
+        siswa_per_kelas: beranda.siswa_per_kelas,
+        jadwal_hari_ini: db.jadwal.slice(0, 6),
+      },
+    }
+  }
+  if (method === "GET" && path === "/siswa") return { status: 200, data: db.siswa }
+  if (method === "GET" && /^\/siswa\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const s = db.siswa.find((x) => x.id_siswa === id)
+    return s ? { status: 200, data: s } : { status: 404, data: { message: "Siswa tidak ditemukan" } }
+  }
+  if (method === "GET" && path === "/siswa-saya") {
+    const s = db.siswa.find((x) => x.id_siswa === user?.id) || db.siswa[0]
+    const nList = db.nilai.filter((n) => n.id_siswa === s.id_siswa)
+    const rata = nList.length ? Math.round((nList.reduce((acc, n) => acc + n.nilai, 0) / nList.length) * 10) / 10 : null
+    return {
+      status: 200,
+      data: { siswa: s, nilai: nList, rata_rata: rata, bobot: db.bobot, catatan: db.catatanWali.find((c) => c.id_siswa === s.id_siswa)?.catatan || "" },
+    }
+  }
+  if (method === "GET" && path === "/kelas") return { status: 200, data: db.kelas }
+  if (method === "GET" && path === "/kelas-saya") return { status: 200, data: db.kelas }
+  if (method === "GET" && path === "/mapel") return { status: 200, data: db.mapel }
+  if (method === "GET" && path === "/nilai") return { status: 200, data: db.nilai }
+  if (method === "GET" && path === "/rekap-kelas") return { status: 200, data: db.nilai }
+  if (method === "GET" && path === "/rekap-nilai") return { status: 200, data: db.nilai }
+  if (method === "GET" && path === "/jadwal") return { status: 200, data: db.jadwal }
+  if (method === "GET" && path === "/jadwal-hari-ini") return { status: 200, data: db.jadwal.slice(0, 6) }
+  if (method === "GET" && path === "/jadwal-saya") return { status: 200, data: db.jadwal.filter((j) => j.kelas_id === 3) }
+  if (method === "GET" && path === "/absensi") return { status: 200, data: db.absensi }
+  if (method === "GET" && path === "/absensi/rekap") return { status: 200, data: [] }
+  if (method === "GET" && path === "/absensi-saya") return { status: 200, data: { ringkasan: { hadir: 18, sakit: 1, izin: 0, alfa: 0 }, riwayat: [] } }
+  if (method === "GET" && path === "/bobot-nilai") return { status: 200, data: db.bobot }
+  if (method === "GET" && path === "/akademik") {
+    return { status: 200, data: { tahun_ajaran: db.identitas.tahun_ajaran, semester: db.identitas.semester, skala: db.skala } }
+  }
+  if (method === "GET" && path === "/catatan-wali") return { status: 200, data: db.catatanWali }
+  if (method === "GET" && path === "/ppdb") return { status: 200, data: db.ppdb }
+  if (method === "GET" && path === "/akun/admin") return { status: 200, data: db.admins }
+  if (method === "GET" && path === "/akun/guru") return { status: 200, data: db.guru }
+  if (method === "GET" && path === "/akun/siswa") return { status: 200, data: db.siswa }
+  if (method === "GET" && path === "/notifikasi/jumlah") return { status: 200, data: { jumlah: db.notifikasi.length } }
+  if (method === "GET" && path === "/notifikasi") return { status: 200, data: db.notifikasi }
+  if (method === "GET" && path === "/akun-terkunci") return { status: 200, data: [] }
+  if (method === "GET" && path === "/log-aktivitas") return { status: 200, data: db.logs }
+  if (method === "GET" && path === "/kenaikan-kelas/riwayat") return { status: 200, data: db.kenaikanRiwayat }
+  if (method === "GET" && path === "/wa/status") return { status: 200, data: db.wa }
+  if (method === "GET" && path === "/cadangan/status") return { status: 200, data: db.cadangan }
+  if (method === "GET" && path === "/status") return { status: 200, data: { status: "sehat", jumlah: 0, masalah: [] } }
+  if (method === "GET" && path === "/status/ringkas") return { status: 200, data: { status: "sehat", jumlah: 0 } }
+
+  // ===== MUTATIONS =====
+  if (method === "POST" && path === "/ppdb/daftar") {
+    const nomor = `PPDB-${new Date().getFullYear()}-${String(db.ppdb.length + 1).padStart(4, "0")}`
+    const item = { id: nextId(), nomor, tahun: db.ppdbInfo.tahun, status: "menunggu", catatan: "", dibuat: new Date().toISOString().slice(0, 10), ...(body || {}) }
+    db.ppdb.unshift(item)
+    return { status: 201, data: { message: "Pendaftaran berhasil dikirim", nomor, data: item } }
+  }
+  if (method === "POST" && path === "/ppdb/status") {
+    const nomor = String(body?.nomor || "").trim().toUpperCase()
+    const found = db.ppdb.find((p) => p.nomor.toUpperCase() === nomor)
+    return found ? { status: 200, data: found } : { status: 404, data: { message: "Nomor pendaftaran tidak ditemukan." } }
+  }
+  if (method === "POST" && path === "/ppdb/pengaturan") {
+    db.ppdbInfo = { ...db.ppdbInfo, ...(body || {}) }
+    return { status: 200, data: { message: "Pengaturan PPDB disimpan" } }
+  }
+  if (method === "PUT" && /^\/ppdb\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const idx = db.ppdb.findIndex((p) => p.id === id)
+    if (idx >= 0) db.ppdb[idx] = { ...db.ppdb[idx], ...(body || {}) }
+    return { status: 200, data: { message: "Status diperbarui" } }
+  }
+  if (method === "DELETE" && /^\/ppdb\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    db.ppdb = db.ppdb.filter((p) => p.id !== id)
+    return { status: 200, data: { message: "Data dihapus" } }
+  }
+
+  if (method === "POST" && path === "/identitas/update") {
+    db.identitas = { ...db.identitas, ...(body || {}) }
+    return { status: 200, data: { message: "Identitas sekolah diperbarui", data: db.identitas } }
+  }
+
+  if (method === "POST" && path === "/guru") {
+    const item = {
+      id_guru: nextId(),
+      nuptk: field("nuptk"),
+      nama_guru: field("nama_guru"),
+      jabatan: field("jabatan", "Guru"),
+      mengajar: field("mengajar"),
+      tgll_guru: field("tgll_guru"),
+      alamat_guru: field("alamat_guru"),
+      nohp_guru: field("nohp_guru"),
+      foto_guru: "",
+      foto_url: "",
+    }
+    db.guru.push(item)
+    return { status: 201, data: { message: "Guru ditambahkan", data: item } }
+  }
+  if (method === "POST" && /^\/guru\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const idx = db.guru.findIndex((g) => g.id_guru === id)
+    if (idx < 0) return { status: 404, data: { message: "Guru tidak ditemukan" } }
+    db.guru[idx] = {
+      ...db.guru[idx],
+      nuptk: field("nuptk", db.guru[idx].nuptk),
+      nama_guru: field("nama_guru", db.guru[idx].nama_guru),
+      jabatan: field("jabatan", db.guru[idx].jabatan),
+      mengajar: field("mengajar", db.guru[idx].mengajar),
+      tgll_guru: field("tgll_guru", db.guru[idx].tgll_guru),
+      alamat_guru: field("alamat_guru", db.guru[idx].alamat_guru),
+      nohp_guru: field("nohp_guru", db.guru[idx].nohp_guru),
+    }
+    return { status: 200, data: { message: "Data guru diperbarui" } }
+  }
+  if (method === "DELETE" && /^\/guru\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    db.guru = db.guru.filter((g) => g.id_guru !== id)
+    return { status: 200, data: { message: "Guru dihapus" } }
+  }
+
+  if (method === "POST" && path === "/artikel") {
+    const isi = field("isi")
+    const item = {
+      id_artikel: nextId(),
+      judul: field("judul"),
+      penulis: field("penulis", "Admin"),
+      isi,
+      ringkasan: isi.slice(0, 160),
+      tanggal_upload: field("tanggal_upload", new Date().toISOString().slice(0, 10)),
+      foto_artikel: "",
+      foto_url: "",
+    }
+    db.artikel.unshift(item)
+    return { status: 201, data: { message: "Artikel ditambahkan", data: item } }
+  }
+  if (method === "POST" && /^\/artikel\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const idx = db.artikel.findIndex((a) => a.id_artikel === id)
+    if (idx < 0) return { status: 404, data: { message: "Artikel tidak ditemukan" } }
+    const isi = field("isi", db.artikel[idx].isi)
+    db.artikel[idx] = {
+      ...db.artikel[idx],
+      judul: field("judul", db.artikel[idx].judul),
+      penulis: field("penulis", db.artikel[idx].penulis),
+      isi,
+      ringkasan: isi.slice(0, 160),
+      tanggal_upload: field("tanggal_upload", db.artikel[idx].tanggal_upload),
+    }
+    return { status: 200, data: { message: "Artikel diperbarui" } }
+  }
+  if (method === "DELETE" && /^\/artikel\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    db.artikel = db.artikel.filter((a) => a.id_artikel !== id)
+    return { status: 200, data: { message: "Artikel dihapus" } }
+  }
+
+  if (method === "POST" && path === "/pengumuman") {
+    const item = { id: nextId(), dibuat: new Date().toISOString().slice(0, 10), dibuat_oleh: "Admin", ...(body || {}) }
+    db.pengumuman.unshift(item)
+    return { status: 201, data: { message: "Pengumuman ditambahkan", data: item } }
+  }
+  if (method === "PUT" && /^\/pengumuman\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const idx = db.pengumuman.findIndex((p) => p.id === id)
+    if (idx >= 0) db.pengumuman[idx] = { ...db.pengumuman[idx], ...(body || {}) }
+    return { status: 200, data: { message: "Pengumuman diperbarui" } }
+  }
+  if (method === "DELETE" && /^\/pengumuman\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    db.pengumuman = db.pengumuman.filter((p) => p.id !== id)
+    return { status: 200, data: { message: "Pengumuman dihapus" } }
+  }
+
+  if (method === "POST" && path === "/kegiatan") {
+    const item = { id: nextId(), ...(body || {}) }
+    db.kegiatan.push(item)
+    return { status: 201, data: { message: "Kegiatan ditambahkan", data: item } }
+  }
+  if (method === "PUT" && /^\/kegiatan\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const idx = db.kegiatan.findIndex((k) => k.id === id)
+    if (idx >= 0) db.kegiatan[idx] = { ...db.kegiatan[idx], ...(body || {}) }
+    return { status: 200, data: { message: "Kegiatan diperbarui" } }
+  }
+  if (method === "DELETE" && /^\/kegiatan\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    db.kegiatan = db.kegiatan.filter((k) => k.id !== id)
+    return { status: 200, data: { message: "Kegiatan dihapus" } }
+  }
+
+  if (method === "POST" && path === "/profil/teks") {
+    db.profil = { ...db.profil, ...(body || {}) }
+    return { status: 200, data: { message: "Profil sekolah disimpan" } }
+  }
+  if (method === "POST" && path === "/prestasi") {
+    db.profil.prestasi.unshift({ id: nextId(), ...(body || {}) })
+    return { status: 201, data: { message: "Prestasi ditambahkan" } }
+  }
+  if (method === "PUT" && /^\/prestasi\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const idx = db.profil.prestasi.findIndex((p) => p.id === id)
+    if (idx >= 0) db.profil.prestasi[idx] = { ...db.profil.prestasi[idx], ...(body || {}) }
+    return { status: 200, data: { message: "Prestasi diperbarui" } }
+  }
+  if (method === "DELETE" && /^\/prestasi\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    db.profil.prestasi = db.profil.prestasi.filter((p) => p.id !== id)
+    return { status: 200, data: { message: "Prestasi dihapus" } }
+  }
+
+  if (method === "POST" && path === "/kelas") {
+    const item = { id_kelas: nextId(), ...(body || {}) }
+    db.kelas.push(item)
+    return { status: 201, data: { message: "Kelas ditambahkan", data: item } }
+  }
+  if (method === "PUT" && /^\/kelas\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const idx = db.kelas.findIndex((k) => k.id_kelas === id)
+    if (idx >= 0) db.kelas[idx] = { ...db.kelas[idx], ...(body || {}) }
+    return { status: 200, data: { message: "Kelas diperbarui" } }
+  }
+  if (method === "POST" && path === "/mapel") {
+    const item = { id_mapel: nextId(), ...(body || {}) }
+    db.mapel.push(item)
+    return { status: 201, data: { message: "Mapel ditambahkan", data: item } }
+  }
+  if (method === "POST" && path === "/bobot-nilai") {
+    db.bobot = { ...db.bobot, ...(body || {}) }
+    return { status: 200, data: { message: "Bobot nilai disimpan" } }
+  }
+  if (method === "POST" && path === "/catatan-wali") {
+    const idx = db.catatanWali.findIndex((c) => c.id_siswa === body?.id_siswa)
+    if (idx >= 0) db.catatanWali[idx] = { ...db.catatanWali[idx], ...(body || {}) }
+    else db.catatanWali.push({ id: nextId(), ...(body || {}) })
+    return { status: 200, data: { message: "Catatan wali disimpan" } }
+  }
+
+  // Fallback untuk endpoint mutasi lainnya agar tidak gagal 500
+  if (method === "GET") return { status: 200, data: [] }
+  return { status: 200, data: { message: "Berhasil disimpan (mode in-memory)" } }
+}

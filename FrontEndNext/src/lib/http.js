@@ -1,5 +1,5 @@
 // Klien HTTP: token otomatis, error seragam, cache GET (stale-while-revalidate), dedupe request.
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api").replace(/\/$/, "")
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "/api").replace(/\/$/, "")
 
 const AUTH_KEY = "sd22_auth"
 
@@ -66,7 +66,8 @@ export function clearSession() {
 
 // ---------- request ----------
 async function send(path, { method = "GET", body, query, signal, timeout = 25000 } = {}) {
-  const url = new URL(API_URL + path)
+  const base = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:3000"
+  const url = new URL(API_URL + path, base)
   if (query) Object.entries(query).forEach(([k, v]) => v != null && v !== "" && url.searchParams.set(k, v))
 
   const headers = { Accept: "application/json" }
