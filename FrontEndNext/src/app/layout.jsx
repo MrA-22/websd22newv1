@@ -8,10 +8,10 @@ import { SKRIP_TEMA } from "../lib/tema"
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" })
 
 export const metadata = {
-  title: { default: "SD Negeri 22 Parepare", template: "%s · SD Negeri 22 Parepare" },
-  description: "Website resmi SD Negeri 22 Parepare: profil sekolah, artikel, galeri, dan informasi akademik.",
+  title: { default: "Sekolah Negeri R1", template: "%s · Sekolah Negeri R1" },
+  description: "Website resmi Sekolah Negeri R1: profil sekolah, artikel, galeri, dan informasi akademik.",
   icons: { icon: "/tutwuri.ico", apple: "/icons/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: "SD Negeri 22", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "SN R1", statusBarStyle: "default" },
 }
 
 export const viewport = {
