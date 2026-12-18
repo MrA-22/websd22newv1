@@ -504,7 +504,7 @@ export default function Home({ initial = null, initialProfil = null }) {
 
       {/* ===== 2. ARTIKEL TERBARU (KIRI) & APARAT SEKOLAH (KANAN) ===== */}
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-        <div className="min-w-0 lg:col-span-6">
+        <div className="order-2 min-w-0 lg:order-1 lg:col-span-6">
           <div className="mb-5 flex items-center justify-between gap-2">
             <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
               Artikel Terbaru
@@ -536,7 +536,7 @@ export default function Home({ initial = null, initialProfil = null }) {
           )}
         </div>
 
-        <div className="min-w-0 lg:col-span-6">
+        <div className="order-1 min-w-0 lg:order-2 lg:col-span-6">
           <div className="mb-5 flex items-center justify-between gap-2">
             <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
               Aparat Sekolah
