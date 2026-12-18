@@ -2,14 +2,37 @@
 
 import dynamic from "next/dynamic"
 import Link from "next/link"
-import { HiOutlineBookOpen, HiOutlineCalendar, HiOutlineOfficeBuilding, HiOutlinePlus, HiOutlineUserGroup, HiOutlineUsers } from "react-icons/hi"
-import { getAkunTerkunci, getDashboard, getStatusRingkas, jadwalHariIni } from "../lib/api"
+import {
+  HiOutlineAcademicCap,
+  HiOutlineBookOpen,
+  HiOutlineCalendar,
+  HiOutlineClipboardList,
+  HiOutlineDocumentDownload,
+  HiOutlineNewspaper,
+  HiOutlineOfficeBuilding,
+  HiOutlinePhotograph,
+  HiOutlinePlus,
+  HiOutlineSparkles,
+  HiOutlineUserGroup,
+  HiOutlineUsers,
+} from "react-icons/hi"
+import {
+  getAkunTerkunci,
+  getDashboard,
+  getDokumen,
+  getEkskul,
+  getStatusRingkas,
+  jadwalHariIni,
+} from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
 import { hhmm } from "../lib/format"
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Skeleton, StatCard } from "../components/ui"
 
-const SiswaChart = dynamic(() => import("../components/charts/SiswaChart"), { ssr: false, loading: () => <Skeleton className="h-[280px] w-full rounded-xl" /> })
+const SiswaChart = dynamic(() => import("../components/charts/SiswaChart"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[280px] w-full rounded-xl" />,
+})
 
 export default function AdminHome() {
   const { user } = useAuth()
@@ -17,39 +40,115 @@ export default function AdminHome() {
   const today = useQuery("/jadwal-hari-ini", () => jadwalHariIni(false))
   const kunci = useQuery("/akun-terkunci", getAkunTerkunci)
   const stat = useQuery("/status/ringkas", getStatusRingkas)
+  const ekskul = useQuery("/ekskul", getEkskul, { persist: true })
+  const dokumen = useQuery("/dokumen", getDokumen, { persist: true })
   const jumlahTerkunci = (kunci.data || []).filter((k) => k.terkunci).length
 
   const d = dash.data?.data
   const chart = (dash.data?.chart || []).map((k) => ({ label: k.kelas, total: k.total }))
   const jadwal = today.data?.data || []
 
+  const totalEkskul = d?.total_ekskul ?? ekskul.data?.length
+  const totalDokumen = d?.total_dokumen ?? dokumen.data?.length
+
+  const kelolaKonten = [
+    {
+      to: "/ekskulpanel",
+      label: "Ekstrakurikuler",
+      info: totalEkskul != null ? `${totalEkskul} kegiatan aktif` : "Kelola jadwal & pembina",
+      icon: HiOutlineSparkles,
+      warna: "bg-blue-50 text-blue-600",
+    },
+    {
+      to: "/dokumenpanel",
+      label: "Pusat Unduhan",
+      info: totalDokumen != null ? `${totalDokumen} dokumen tersedia` : "Upload PDF & panduan",
+      icon: HiOutlineDocumentDownload,
+      warna: "bg-emerald-50 text-emerald-600",
+    },
+    {
+      to: "/profilpanel",
+      label: "Sambutan & Profil",
+      info: "Sambutan kepsek, visi, fasilitas",
+      icon: HiOutlineAcademicCap,
+      warna: "bg-indigo-50 text-indigo-600",
+    },
+    {
+      to: "/ppdbpanel",
+      label: "PPDB Online",
+      info: d?.ppdb_menunggu != null ? `${d.ppdb_menunggu} pendaftar menunggu` : "Kelola pendaftar baru",
+      icon: HiOutlineClipboardList,
+      warna: "bg-amber-50 text-amber-600",
+    },
+    {
+      to: "/albumpanel",
+      label: "Album Galeri",
+      info: "Dokumentasi kegiatan sekolah",
+      icon: HiOutlinePhotograph,
+      warna: "bg-blue-50 text-blue-600",
+    },
+    {
+      to: "/kegiatanpanel",
+      label: "Kalender Kegiatan",
+      info: "Agenda terdekat & jadwal libur",
+      icon: HiOutlineCalendar,
+      warna: "bg-indigo-50 text-indigo-600",
+    },
+    {
+      to: "/artikelpanel",
+      label: "Artikel & Berita",
+      info: d?.total_artikel != null ? `${d.total_artikel} artikel terbit` : "Berita & informasi sekolah",
+      icon: HiOutlineNewspaper,
+      warna: "bg-emerald-50 text-emerald-600",
+    },
+  ]
+
   return (
     <>
       <PageHeader
         title={`Halo, ${user?.username || "Admin"}!`}
-        subtitle="Ringkasan data sekolah dan jadwal hari ini"
-        actions={<>
-          <Button to="/addsiswa" icon={HiOutlinePlus} size="sm">Siswa</Button>
-          <Button to="/addguru" icon={HiOutlinePlus} size="sm" variant="secondary">Guru</Button>
-          <Button to="/addartikel" icon={HiOutlinePlus} size="sm" variant="secondary">Artikel</Button>
-        </>}
+        subtitle="Ringkasan data sekolah, konten website, dan jadwal hari ini"
+        actions={
+          <>
+            <Button to="/addsiswa" icon={HiOutlinePlus} size="sm">Siswa</Button>
+            <Button to="/addguru" icon={HiOutlinePlus} size="sm" variant="secondary">Guru</Button>
+            <Button to="/addartikel" icon={HiOutlinePlus} size="sm" variant="secondary">Artikel</Button>
+            <Button to="/dokumenpanel" icon={HiOutlinePlus} size="sm" variant="secondary">Dokumen</Button>
+          </>
+        }
       />
 
       {stat.data?.jumlah > 0 && (
-        <Link href="/statuspanel" className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${stat.data.status === "bahaya" ? "border-red-200 bg-red-50 text-red-900 hover:bg-red-100" : "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"}`}>
-          <span><b>Status sistem: {stat.data.status === "bahaya" ? "ada masalah" : "perlu perhatian"}</b> ({stat.data.jumlah} hal, mis. galat server atau cadangan data belum diunduh).</span>
+        <Link
+          href="/statuspanel"
+          className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
+            stat.data.status === "bahaya"
+              ? "border-red-200 bg-red-50 text-red-900 hover:bg-red-100"
+              : "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
+          }`}
+        >
+          <span>
+            <b>Status sistem: {stat.data.status === "bahaya" ? "ada masalah" : "perlu perhatian"}</b> ({stat.data.jumlah} hal, mis. galat server atau cadangan data belum diunduh).
+          </span>
           <span className="font-semibold">Lihat →</span>
         </Link>
       )}
 
       {jumlahTerkunci > 0 && (
-        <Link href="/logaktivitas" className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
-          <span><b>{jumlahTerkunci} akun terkunci</b> karena terlalu banyak gagal login.</span>
+        <Link
+          href="/logaktivitas"
+          className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100"
+        >
+          <span>
+            <b>{jumlahTerkunci} akun terkunci</b> karena terlalu banyak gagal login.
+          </span>
           <span className="font-semibold">Lihat →</span>
         </Link>
       )}
 
-      {dash.error && !dash.data ? <Card><ErrorState error={dash.error} onRetry={dash.refetch} /></Card> : (
+      {dash.error && !dash.data ? (
+        <Card><ErrorState error={dash.error} onRetry={dash.refetch} /></Card>
+      ) : (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <StatCard label="Siswa" value={d?.total_siswa} icon={HiOutlineUserGroup} loading={!d} />
           <StatCard label="Guru" value={d?.total_guru} icon={HiOutlineUsers} tone="indigo" loading={!d} />
@@ -58,10 +157,34 @@ export default function AdminHome() {
         </div>
       )}
 
+      {/* ===== AKSES CEPAT KONTEN & LAYANAN WEBSITE ===== */}
+      <section className="mt-6" aria-label="Kelola konten website">
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-500">
+          Kelola Konten &amp; Layanan Publik
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {kelolaKonten.map((item) => (
+            <Link key={item.to} href={item.to}>
+              <Card className="flex h-full items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:shadow-lift">
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${item.warna}`}>
+                  <item.icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-900">{item.label}</p>
+                  <p className="truncate text-xs text-slate-500">{item.info}</p>
+                </div>
+              </Card>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <div className="mt-6 grid gap-6 xl:grid-cols-5">
         <Card className="p-4 sm:p-6 xl:col-span-3">
           <h2 className="mb-4 font-bold text-slate-900">Siswa per Kelas</h2>
-          {!dash.data ? <Skeleton className="h-[280px] rounded-xl" /> : chart.length === 0 ? (
+          {!dash.data ? (
+            <Skeleton className="h-[280px] rounded-xl" />
+          ) : chart.length === 0 ? (
             <EmptyState title="Belum ada kelas" />
           ) : (
             <SiswaChart data={chart} />
@@ -70,21 +193,38 @@ export default function AdminHome() {
 
         <Card className="p-4 sm:p-6 xl:col-span-2">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-bold text-slate-900">Jadwal Hari Ini{today.data?.hari ? ` · ${today.data.hari}` : ""}</h2>
-            <Link href="/jadwalpanel" className="text-xs font-semibold text-blue-600 hover:underline">Kelola</Link>
+            <h2 className="font-bold text-slate-900">
+              Jadwal Hari Ini{today.data?.hari ? ` · ${today.data.hari}` : ""}
+            </h2>
+            <Link href="/jadwalpanel" className="text-xs font-semibold text-blue-600 hover:underline">
+              Kelola
+            </Link>
           </div>
           {today.loading && !today.data ? (
-            <div className="space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}</div>
+            <div className="space-y-3">
+              {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}
+            </div>
           ) : jadwal.length === 0 ? (
             <EmptyState icon={HiOutlineCalendar} title="Tidak ada jadwal hari ini" />
           ) : (
             <ul className="max-h-[320px] space-y-2 overflow-y-auto pr-1">
               {jadwal.map((j) => (
-                <li key={j.id} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                  <span className="shrink-0 text-xs font-bold text-blue-700">{hhmm(j.jam_mulai)}<br />{hhmm(j.jam_selesai)}</span>
+                <li
+                  key={j.id}
+                  className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3"
+                >
+                  <span className="shrink-0 text-xs font-bold text-blue-700">
+                    {hhmm(j.jam_mulai)}
+                    <br />
+                    {hhmm(j.jam_selesai)}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">{j.mapel?.mapel || "-"}</p>
-                    <p className="truncate text-xs text-slate-500">{j.guru?.nama_guru || "-"}</p>
+                    <p className="truncate text-sm font-semibold text-slate-900">
+                      {j.mapel?.mapel || "-"}
+                    </p>
+                    <p className="truncate text-xs text-slate-500">
+                      {j.guru?.nama_guru || "-"}
+                    </p>
                   </div>
                   <Badge color="blue">{j.kelas?.nama_kelas}</Badge>
                 </li>

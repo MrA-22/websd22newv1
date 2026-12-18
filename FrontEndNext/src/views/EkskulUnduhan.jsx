@@ -10,7 +10,7 @@ import {
   HiOutlineSparkles,
   HiOutlineUser,
 } from "react-icons/hi"
-import { getDokumen, getEkskul, getIdentitas } from "../lib/api"
+import { getDokumen, getEkskul, getIdentitas, unduhDokumenUrl } from "../lib/api"
 import { useQuery } from "../lib/hooks"
 import { tanggal } from "../lib/format"
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from "../components/ui"
@@ -59,9 +59,24 @@ export default function EkskulUnduhan({
     )
   }, [dokumen.data, identitas.data?.tahun_ajaran])
 
-  const unduhDokumenPdf = async (doc) => {
+  const unduhDokumen = async (doc) => {
     setMengunduh(doc.id)
     try {
+      if (doc.ada_file) {
+        const res = await fetch(unduhDokumenUrl(doc.id))
+        if (!res.ok) throw new Error(`Gagal mengunduh file (${res.status})`)
+        const blob = await res.blob()
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = doc.nama_file || `${doc.id}.${String(doc.format || "pdf").toLowerCase()}`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        URL.revokeObjectURL(url)
+        toast.success(`${doc.judul} berhasil diunduh`)
+        return
+      }
       const { jsPDF } = await import("jspdf")
       const pdf = new jsPDF({ unit: "mm", format: "a4" })
       const id = identitas.data || {}
@@ -251,9 +266,9 @@ export default function EkskulUnduhan({
                     variant="soft"
                     icon={HiOutlineDocumentDownload}
                     loading={mengunduh === doc.id}
-                    onClick={() => unduhDokumenPdf(doc)}
+                    onClick={() => unduhDokumen(doc)}
                   >
-                    Unduh PDF
+                    Unduh {doc.format || "PDF"}
                   </Button>
                 </div>
               </Card>

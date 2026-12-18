@@ -19,16 +19,32 @@ var hariList = []string{"Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "M
 
 func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 	data, err := a.cache.Remember("dashboard", 2*time.Minute, func() (any, error) {
-		var s, g, k, m int
+		var s, g, k, m, ex, dok, art, ppdbM int
 		if err := a.db.QueryRowContext(r.Context(), `SELECT (SELECT COUNT(*) FROM siswa), (SELECT COUNT(*) FROM guru),
-			(SELECT COUNT(*) FROM kelas), (SELECT COUNT(*) FROM mapel)`).Scan(&s, &g, &k, &m); err != nil {
+			(SELECT COUNT(*) FROM kelas), (SELECT COUNT(*) FROM mapel),
+			(SELECT COUNT(*) FROM ekstrakurikuler), (SELECT COUNT(*) FROM dokumen_unduhan),
+			(SELECT COUNT(*) FROM artikel), (SELECT COUNT(*) FROM ppdb_pendaftar WHERE status = 'menunggu')`).
+			Scan(&s, &g, &k, &m, &ex, &dok, &art, &ppdbM); err != nil {
 			return nil, err
 		}
 		chart, err := a.siswaPerKelas(r)
 		if err != nil {
 			return nil, err
 		}
-		return M{"status": "success", "data": M{"total_siswa": s, "total_guru": g, "total_kelas": k, "total_mapel": m}, "chart": chart}, nil
+		return M{
+			"status": "success",
+			"data": M{
+				"total_siswa":   s,
+				"total_guru":    g,
+				"total_kelas":   k,
+				"total_mapel":   m,
+				"total_ekskul":  ex,
+				"total_dokumen": dok,
+				"total_artikel": art,
+				"ppdb_menunggu": ppdbM,
+			},
+			"chart": chart,
+		}, nil
 	})
 	if err != nil {
 		serverError(w, err)

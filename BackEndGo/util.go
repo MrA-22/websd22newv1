@@ -197,12 +197,14 @@ func (c *Cache) Remember(key string, ttl time.Duration, build func() (any, error
 var cacheGroups = map[string][]string{
 	"identitas": {"identitas", "beranda"},
 	"latar":     {"latar", "beranda"},
-	"artikel":   {"artikel", "beranda"},
+	"artikel":   {"artikel", "beranda", "dashboard"},
 	"guru":      {"guru:public", "guru:full", "beranda", "dashboard", "kelas"},
 	"siswa":     {"beranda", "dashboard", "kelas"},
 	"kelas":     {"kelas", "beranda", "dashboard"},
 	"mapel":     {"mapel", "dashboard", "beranda"},
 	"jadwal":    {"jadwal"},
+	"ekskul":    {"ekskul", "dashboard"},
+	"dokumen":   {"dokumen", "dashboard"},
 }
 
 // Flush menghapus cache kelompok data yang berubah.

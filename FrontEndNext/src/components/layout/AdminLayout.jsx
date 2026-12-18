@@ -11,6 +11,7 @@ import {
   HiOutlineMenu, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineUserGroup, HiOutlineUsers, HiOutlineX,
   HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone, HiOutlineTrendingUp, HiOutlineShieldCheck,
   HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineClipboardList, HiOutlineChatAlt2, HiOutlineAnnotation, HiOutlineChip, HiOutlineDatabase,
+  HiOutlineDocumentDownload, HiOutlineSparkles,
 } from "react-icons/hi"
 import { useAuth } from "../../lib/auth"
 import { getIdentitas, getJumlahNotifikasi } from "../../lib/api"
@@ -38,6 +39,8 @@ const MENUS = {
       { to: "/profilpanel", label: "Halaman Profil", icon: HiOutlineAcademicCap, match: ["/profilpanel"] },
       { to: "/kegiatanpanel", label: "Kalender Kegiatan", icon: HiOutlineCalendar, match: ["/kegiatanpanel"] },
       { to: "/albumpanel", label: "Album Galeri", icon: HiOutlinePhotograph, match: ["/albumpanel"] },
+      { to: "/ekskulpanel", label: "Ekstrakurikuler", icon: HiOutlineSparkles, match: ["/ekskulpanel"] },
+      { to: "/dokumenpanel", label: "Pusat Unduhan", icon: HiOutlineDocumentDownload, match: ["/dokumenpanel"] },
       { to: "/ppdbpanel", label: "PPDB Online", icon: HiOutlineClipboardList, match: ["/ppdbpanel"] },
       { to: "/whatsappanel", label: "WhatsApp Otomatis", icon: HiOutlineChatAlt2, match: ["/whatsappanel"] },
     ] },

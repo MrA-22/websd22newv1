@@ -658,7 +658,26 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
     return { status: 200, data: rows }
   }
   if (method === "GET" && path === "/ekskul") return { status: 200, data: db.ekskul }
-  if (method === "GET" && path === "/dokumen") return { status: 200, data: db.dokumen }
+  if (method === "GET" && path === "/dokumen") {
+    return {
+      status: 200,
+      data: db.dokumen.map(({ _fileBytes, _mime, ...rest }) => ({
+        ...rest,
+        isi_teks: rest.isi_teks ?? (Array.isArray(rest.isi) ? rest.isi.join("\n") : ""),
+      })),
+    }
+  }
+  if (method === "GET" && /^\/dokumen\/[^/]+\/unduh$/.test(path)) {
+    const id = path.split("/")[2]
+    const doc = db.dokumen.find((d) => String(d.id) === String(id))
+    if (!doc?._fileBytes) return { status: 404, data: { message: "File dokumen tidak ditemukan" } }
+    return {
+      status: 200,
+      raw: doc._fileBytes,
+      contentType: doc._mime || "application/octet-stream",
+      filename: doc.nama_file || `${doc.id}.pdf`,
+    }
+  }
   if (method === "GET" && path === "/album") {
     return {
       status: 200,
@@ -711,15 +730,22 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
   // ===== STAFF / ORTU DASHBOARD & ACADEMIC =====
   if (method === "GET" && path === "/dashboard") {
     const beranda = getBerandaData(db)
+    const ppdbMenunggu = db.ppdb.filter((p) => p.status === "menunggu").length
     return {
       status: 200,
       data: {
-        total_siswa: db.siswa.length,
-        total_guru: db.guru.length,
-        total_kelas: db.kelas.length,
-        total_mapel: db.mapel.length,
-        total_artikel: db.artikel.length,
-        siswa_per_kelas: beranda.siswa_per_kelas,
+        status: "success",
+        data: {
+          total_siswa: db.siswa.length,
+          total_guru: db.guru.length,
+          total_kelas: db.kelas.length,
+          total_mapel: db.mapel.length,
+          total_ekskul: db.ekskul.length,
+          total_dokumen: db.dokumen.length,
+          total_artikel: db.artikel.length,
+          ppdb_menunggu: ppdbMenunggu,
+        },
+        chart: beranda.siswa_per_kelas,
         jadwal_hari_ini: db.jadwal.slice(0, 6),
       },
     }
@@ -929,6 +955,99 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
     const id = Number(path.split("/")[2])
     db.profil.prestasi = db.profil.prestasi.filter((p) => p.id !== id)
     return { status: 200, data: { message: "Prestasi dihapus" } }
+  }
+
+  if (method === "POST" && path === "/ekskul") {
+    const nama = String(body?.nama || "").trim()
+    const hari = String(body?.hari || "").trim()
+    if (!nama || !hari) return { status: 422, data: { message: "Nama dan hari latihan wajib diisi." } }
+    const item = {
+      id: nextId(),
+      nama,
+      kategori: String(body?.kategori || "Kepanduan"),
+      hari,
+      jam: String(body?.jam || ""),
+      lokasi: String(body?.lokasi || ""),
+      pembina: String(body?.pembina || ""),
+      deskripsi: String(body?.deskripsi || ""),
+    }
+    db.ekskul.unshift(item)
+    return { status: 201, data: { message: "Ekstrakurikuler ditambahkan", data: item } }
+  }
+  if (method === "PUT" && /^\/ekskul\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const idx = db.ekskul.findIndex((e) => Number(e.id) === id)
+    if (idx < 0) return { status: 404, data: { message: "Ekstrakurikuler tidak ditemukan" } }
+    db.ekskul[idx] = { ...db.ekskul[idx], ...(body || {}) }
+    return { status: 200, data: { message: "Ekstrakurikuler diperbarui" } }
+  }
+  if (method === "DELETE" && /^\/ekskul\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    db.ekskul = db.ekskul.filter((e) => Number(e.id) !== id)
+    return { status: 200, data: { message: "Ekstrakurikuler dihapus" } }
+  }
+
+  if (method === "POST" && path === "/dokumen") {
+    const judul = field("judul")
+    const isiTeks = field("isi_teks")
+    const f = formData?.get("file")
+    const hasFile = f && typeof f === "object" && "arrayBuffer" in f && f.size > 0
+    if (!judul) return { status: 422, data: { message: "Judul dokumen wajib diisi." } }
+    if (!hasFile && !isiTeks) return { status: 422, data: { message: "Isi teks atau unggah file wajib diisi." } }
+    const fileBytes = hasFile ? Buffer.from(await f.arrayBuffer()) : null
+    const namaFile = hasFile ? f.name : ""
+    const ext = namaFile.includes(".") ? namaFile.split(".").pop().toUpperCase() : "PDF"
+    const item = {
+      id: String(nextId()),
+      judul,
+      kategori: field("kategori", "Akademik"),
+      deskripsi: field("deskripsi"),
+      isi_teks: isiTeks,
+      isi: isiTeks.split("\n").map((s) => s.trim()).filter(Boolean),
+      nama_file: namaFile,
+      ada_file: Boolean(hasFile),
+      format: hasFile ? ext : "PDF",
+      ukuran: hasFile ? `${Math.max(1, Math.round(f.size / 1024))} KB` : "Dokumen Resmi",
+      diperbarui: new Date().toISOString().slice(0, 10),
+      _fileBytes: fileBytes,
+      _mime: hasFile ? f.type || "application/octet-stream" : "",
+    }
+    db.dokumen.unshift(item)
+    return { status: 201, data: { message: "Dokumen ditambahkan", data: { id: item.id } } }
+  }
+  if (method === "POST" && /^\/dokumen\/[^/]+$/.test(path)) {
+    const id = path.split("/")[2]
+    const idx = db.dokumen.findIndex((d) => String(d.id) === String(id))
+    if (idx < 0) return { status: 404, data: { message: "Dokumen tidak ditemukan" } }
+    const cur = db.dokumen[idx]
+    const isiTeks = field("isi_teks", cur.isi_teks ?? (cur.isi || []).join("\n"))
+    const f = formData?.get("file")
+    const hasFile = f && typeof f === "object" && "arrayBuffer" in f && f.size > 0
+    const hapusFile = field("hapus_file") === "1"
+    const fileBytes = hasFile ? Buffer.from(await f.arrayBuffer()) : hapusFile ? null : cur._fileBytes || null
+    const namaFile = hasFile ? f.name : hapusFile ? "" : cur.nama_file || ""
+    const ext = namaFile.includes(".") ? namaFile.split(".").pop().toUpperCase() : "PDF"
+    db.dokumen[idx] = {
+      ...cur,
+      judul: field("judul", cur.judul),
+      kategori: field("kategori", cur.kategori),
+      deskripsi: field("deskripsi", cur.deskripsi),
+      isi_teks: isiTeks,
+      isi: isiTeks.split("\n").map((s) => s.trim()).filter(Boolean),
+      nama_file: namaFile,
+      ada_file: Boolean(fileBytes),
+      format: namaFile ? ext : "PDF",
+      ukuran: hasFile ? `${Math.max(1, Math.round(f.size / 1024))} KB` : hapusFile ? "Dokumen Resmi" : cur.ukuran,
+      diperbarui: new Date().toISOString().slice(0, 10),
+      _fileBytes: fileBytes,
+      _mime: hasFile ? f.type || "application/octet-stream" : hapusFile ? "" : cur._mime || "",
+    }
+    return { status: 200, data: { message: "Dokumen diperbarui" } }
+  }
+  if (method === "DELETE" && /^\/dokumen\/[^/]+$/.test(path)) {
+    const id = path.split("/")[2]
+    db.dokumen = db.dokumen.filter((d) => String(d.id) !== String(id))
+    return { status: 200, data: { message: "Dokumen dihapus" } }
   }
 
   if (method === "POST" && path === "/kelas") {

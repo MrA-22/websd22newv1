@@ -51,7 +51,7 @@ func (a *App) ambilPengaturan(ctx context.Context, kunci ...string) (map[string]
 
 // GET /api/profil — publik.
 func (a *App) profilGet(w http.ResponseWriter, r *http.Request) {
-	p, err := a.ambilPengaturan(r.Context(), "profil_visi", "profil_misi", "profil_sejarah")
+	p, err := a.ambilPengaturan(r.Context(), "profil_visi", "profil_misi", "profil_sejarah", "profil_sambutan")
 	if err != nil {
 		serverError(w, err)
 		return
@@ -104,36 +104,43 @@ func (a *App) profilGet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, M{"visi": p["profil_visi"], "misi": p["profil_misi"], "sejarah": p["profil_sejarah"],
-		"prestasi": prestasi, "fasilitas": fasilitas})
+		"sambutan": p["profil_sambutan"], "prestasi": prestasi, "fasilitas": fasilitas})
 }
 
 // POST /api/profil/teks — admin.
 func (a *App) profilTeksSimpan(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Visi    string `json:"visi"`
-		Misi    string `json:"misi"`
-		Sejarah string `json:"sejarah"`
+		Visi     string `json:"visi"`
+		Misi     string `json:"misi"`
+		Sejarah  string `json:"sejarah"`
+		Sambutan string `json:"sambutan"`
 	}
 	if err := decodeJSON(r, &in); err != nil {
 		fail(w, http.StatusBadRequest, "Permintaan tidak valid.")
 		return
 	}
 	v := newValidator()
-	in.Visi, in.Misi, in.Sejarah = stripTags(in.Visi), stripTags(in.Misi), stripTags(in.Sejarah)
+	in.Visi, in.Misi, in.Sejarah, in.Sambutan = stripTags(in.Visi), stripTags(in.Misi), stripTags(in.Sejarah), stripTags(in.Sambutan)
 	v.max("visi", "Visi", in.Visi, 1000)
 	v.max("misi", "Misi", in.Misi, 3000)
 	v.max("sejarah", "Sejarah", in.Sejarah, 5000)
+	v.max("sambutan", "Sambutan Kepala Sekolah", in.Sambutan, 5000)
 	if v.bad() {
 		v.respond(w)
 		return
 	}
-	for k, val := range map[string]string{"profil_visi": in.Visi, "profil_misi": in.Misi, "profil_sejarah": in.Sejarah} {
+	for k, val := range map[string]string{
+		"profil_visi":     in.Visi,
+		"profil_misi":     in.Misi,
+		"profil_sejarah":  in.Sejarah,
+		"profil_sambutan": in.Sambutan,
+	} {
 		if err := a.setPengaturan(r.Context(), k, val); err != nil {
 			serverError(w, err)
 			return
 		}
 	}
-	a.catat(r, "ubah", "profil sekolah", "visi, misi, sejarah")
+	a.catat(r, "ubah", "profil sekolah", "visi, misi, sambutan, sejarah")
 	ok(w, "Profil sekolah disimpan", nil)
 }
 

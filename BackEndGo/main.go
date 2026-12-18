@@ -157,6 +157,17 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/fasilitas/{id}", admin(a.fasilitasUpdate))
 	mux.HandleFunc("DELETE /api/fasilitas/{id}", admin(a.fasilitasDelete))
 
+	mux.HandleFunc("GET /api/ekskul", pub(a.ekskulList))
+	mux.HandleFunc("POST /api/ekskul", admin(a.ekskulStore))
+	mux.HandleFunc("PUT /api/ekskul/{id}", admin(a.ekskulUpdate))
+	mux.HandleFunc("DELETE /api/ekskul/{id}", admin(a.ekskulDelete))
+
+	mux.HandleFunc("GET /api/dokumen", pub(a.dokumenList))
+	mux.HandleFunc("GET /api/dokumen/{id}/unduh", a.dokumenUnduh)
+	mux.HandleFunc("POST /api/dokumen", admin(a.dokumenStore))
+	mux.HandleFunc("POST /api/dokumen/{id}", admin(a.dokumenUpdate))
+	mux.HandleFunc("DELETE /api/dokumen/{id}", admin(a.dokumenDelete))
+
 	mux.HandleFunc("GET /api/ppdb/info", a.ppdbInfoGet)
 	mux.HandleFunc("POST /api/ppdb/daftar", ppdbLimit.wrap(a.ppdbDaftar))
 	mux.HandleFunc("POST /api/ppdb/status", ppdbLimit.wrap(a.ppdbCekStatus))
@@ -418,12 +429,37 @@ func (a *App) ensureSchema(ctx context.Context) {
 			UNIQUE (id_siswa, tahun_ajaran, semester)
 		)`,
 		`DELETE FROM catatan_error WHERE waktu < NOW() - INTERVAL '14 days'`,
+		// Ekstrakurikuler & Pusat Unduhan Dokumen Sekolah
+		`CREATE TABLE IF NOT EXISTS ekstrakurikuler (
+			id BIGSERIAL PRIMARY KEY,
+			nama TEXT NOT NULL,
+			kategori TEXT NOT NULL DEFAULT 'Kepanduan',
+			hari TEXT NOT NULL,
+			jam TEXT,
+			lokasi TEXT,
+			pembina TEXT,
+			deskripsi TEXT,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE TABLE IF NOT EXISTS dokumen_unduhan (
+			id BIGSERIAL PRIMARY KEY,
+			judul TEXT NOT NULL,
+			kategori TEXT NOT NULL DEFAULT 'Akademik',
+			deskripsi TEXT,
+			isi TEXT,
+			nama_file TEXT,
+			mime TEXT,
+			ukuran INT NOT NULL DEFAULT 0,
+			data BYTEA,
+			diperbarui TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {
 			log.Printf("skema dilewati: %v", err)
 		}
 	}
+	a.seedEkskulDokumen(ctx)
 }
 
 func (a *App) ensureIndexes(ctx context.Context) {

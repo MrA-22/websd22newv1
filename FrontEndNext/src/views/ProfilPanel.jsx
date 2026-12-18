@@ -9,18 +9,23 @@ import { fieldErrors } from "../lib/format"
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, FileDrop, Input, Modal, PageHeader, Select, Skeleton, Textarea, useToast } from "../components/ui"
 
 const TINGKAT = ["Sekolah", "Kecamatan", "Kabupaten/Kota", "Provinsi", "Nasional", "Internasional"]
-const TABS = [["teks", "Visi, Misi & Sejarah"], ["prestasi", "Prestasi"], ["fasilitas", "Fasilitas"]]
+const TABS = [["teks", "Sambutan, Visi & Misi"], ["prestasi", "Prestasi"], ["fasilitas", "Fasilitas"]]
 
 function TabTeks({ data, refetch }) {
   const toast = useToast()
-  const [f, setF] = useState({ visi: "", misi: "", sejarah: "" })
+  const [f, setF] = useState({ sambutan: "", visi: "", misi: "", sejarah: "" })
   const [terisi, setTerisi] = useState(false)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (data && !terisi) {
-      setF({ visi: data.visi || "", misi: data.misi || "", sejarah: data.sejarah || "" })
+      setF({
+        sambutan: data.sambutan || "",
+        visi: data.visi || "",
+        misi: data.misi || "",
+        sejarah: data.sejarah || "",
+      })
       setTerisi(true)
     }
   }, [data, terisi])
@@ -43,6 +48,8 @@ function TabTeks({ data, refetch }) {
 
   return (
     <Card className="space-y-4 p-5">
+      <Textarea label="Sambutan Kepala Sekolah" rows={5} value={f.sambutan} onChange={set("sambutan")} error={errors.sambutan} maxLength={5000}
+        hint="Tampil di halaman Beranda bersama foto Kepala Sekolah." placeholder="Assalamu'alaikum warahmatullahi wabarakatuh..." />
       <Textarea label="Visi" rows={3} value={f.visi} onChange={set("visi")} error={errors.visi} maxLength={1000} />
       <Textarea label="Misi" rows={6} value={f.misi} onChange={set("misi")} error={errors.misi} maxLength={3000}
         hint="Satu poin per baris. Penomoran dibuat otomatis di halaman profil." />
@@ -230,7 +237,7 @@ export default function ProfilPanel() {
 
   return (
     <>
-      <PageHeader title="Halaman Profil" subtitle="Isi halaman Profil Sekolah untuk pengunjung: visi, misi, sejarah, prestasi, dan fasilitas" />
+      <PageHeader title="Halaman Profil" subtitle="Isi sambutan kepala sekolah, visi, misi, sejarah, prestasi, dan fasilitas untuk pengunjung" />
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Bagian profil">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}

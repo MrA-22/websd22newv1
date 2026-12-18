@@ -176,11 +176,19 @@ export const getEkskul = () =>
     if (err?.status === 404) return createDefaultEkskul()
     throw err
   })
+export const addEkskul = (data) => post("/ekskul", data).then(afterWrite("/ekskul", "/dashboard"))
+export const updateEkskul = (id, data) => put(`/ekskul/${id}`, data).then(afterWrite("/ekskul", "/dashboard"))
+export const deleteEkskul = (id) => del(`/ekskul/${id}`).then(afterWrite("/ekskul", "/dashboard"))
+
 export const getDokumen = () =>
   get("/dokumen", { ttl: 60000 }).catch((err) => {
     if (err?.status === 404) return createDefaultDokumen()
     throw err
   })
+export const addDokumen = (formData) => post("/dokumen", formData, { timeout: 60000 }).then(afterWrite("/dokumen", "/dashboard"))
+export const updateDokumen = (id, formData) => post(`/dokumen/${id}`, formData, { timeout: 60000 }).then(afterWrite("/dokumen", "/dashboard"))
+export const deleteDokumen = (id) => del(`/dokumen/${id}`).then(afterWrite("/dokumen", "/dashboard"))
+export const unduhDokumenUrl = (id) => `${API_URL}/dokumen/${id}/unduh`
 
 export async function unduhEkspor(jenis, query) {
   const qs = query ? new URLSearchParams(Object.entries(query).filter(([, v]) => v != null && v !== "")).toString() : ""
