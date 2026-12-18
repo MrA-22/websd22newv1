@@ -129,18 +129,24 @@ func (a *App) absensiSimpan(w http.ResponseWriter, r *http.Request) {
 	}
 	for srows.Next() {
 		var id int64
-		if err := srows.Scan(&id); err == nil {
-			valid[id] = true
+		if err := srows.Scan(&id); err != nil {
+			srows.Close()
+			serverError(w, err)
+			return
 		}
+		valid[id] = true
+	}
+	if err := srows.Err(); err != nil {
+		srows.Close()
+		serverError(w, err)
+		return
 	}
 	srows.Close()
 
-	var sb strings.Builder
-	sb.WriteString(`INSERT INTO absensi_harian (id_siswa, id_kelas, tanggal, status, keterangan, dicatat_oleh, diperbarui) VALUES `)
-	args := make([]any, 0, len(in.Items)*6)
-	n := 0
-	seen := map[int64]bool{}
-	oleh := claimsOf(r).Name
+	oleh := ""
+	if c := claimsOf(r); c != nil {
+		oleh = c.Name
+	}
 
 	// Siswa yang SUDAH alfa sebelumnya tidak dikabari lagi saat absensi disimpan ulang.
 	sudahAlfa := map[int64]bool{}
@@ -154,7 +160,16 @@ func (a *App) absensiSimpan(w http.ResponseWriter, r *http.Request) {
 		}
 		prows.Close()
 	}
+
+	type barisAbsen struct {
+		idSiswa int64
+		status  string
+		ket     any
+	}
+	seen := map[int64]bool{}
 	var baruAlfa []int64
+	batch := make([]barisAbsen, 0, len(in.Items))
+
 	for _, it := range in.Items {
 		st := strings.ToLower(strings.TrimSpace(it.Status))
 		if !statusAbsen[st] {
@@ -172,26 +187,59 @@ func (a *App) absensiSimpan(w http.ResponseWriter, r *http.Request) {
 		if st == "alfa" && !sudahAlfa[it.IDSiswa] {
 			baruAlfa = append(baruAlfa, it.IDSiswa)
 		}
-		if n > 0 {
-			sb.WriteString(",")
-		}
-		b := n * 6
-		sb.WriteString("($" + strconv.Itoa(b+1) + ",$" + strconv.Itoa(b+2) + ",$" + strconv.Itoa(b+3) + "::date,$" + strconv.Itoa(b+4) + ",$" + strconv.Itoa(b+5) + ",$" + strconv.Itoa(b+6) + ",NOW())")
 		ket := strings.TrimSpace(it.Keterangan)
 		if len([]rune(ket)) > 300 {
 			ket = string([]rune(ket)[:300])
 		}
-		args = append(args, it.IDSiswa, in.KelasID, in.Tanggal, st, nullIfEmpty(ket), oleh)
-		n++
+		batch = append(batch, barisAbsen{
+			idSiswa: it.IDSiswa,
+			status:  st,
+			ket:     nullIfEmpty(ket),
+		})
 	}
-	sb.WriteString(` ON CONFLICT (id_siswa, tanggal) DO UPDATE SET status = EXCLUDED.status, keterangan = EXCLUDED.keterangan,
-		id_kelas = EXCLUDED.id_kelas, dicatat_oleh = EXCLUDED.dicatat_oleh, diperbarui = NOW()`)
 
-	if _, err := a.db.ExecContext(r.Context(), sb.String(), args...); err != nil {
+	if len(batch) == 0 {
+		fail(w, http.StatusUnprocessableEntity, "Tidak ada data absensi valid untuk disimpan.")
+		return
+	}
+
+	tx, err := a.db.BeginTx(r.Context(), nil)
+	if err != nil {
 		serverError(w, err)
 		return
 	}
+	defer tx.Rollback()
+
+	const upsertSQL = `INSERT INTO absensi_harian (id_siswa, id_kelas, tanggal, status, keterangan, dicatat_oleh, diperbarui)
+		VALUES ($1, $2, $3::date, $4, $5, $6, NOW())
+		ON CONFLICT (id_siswa, tanggal) DO UPDATE SET
+			status = EXCLUDED.status,
+			keterangan = EXCLUDED.keterangan,
+			id_kelas = EXCLUDED.id_kelas,
+			dicatat_oleh = EXCLUDED.dicatat_oleh,
+			diperbarui = NOW()`
+
+	stmt, err := tx.PrepareContext(r.Context(), upsertSQL)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer stmt.Close()
+
+	for _, b := range batch {
+		if _, err := stmt.ExecContext(r.Context(), b.idSiswa, in.KelasID, in.Tanggal, b.status, b.ket, oleh); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		serverError(w, err)
+		return
+	}
+
+	n := len(batch)
 	a.catat(r, "simpan", "absensi", in.Tanggal+" · kelas id "+strconv.FormatInt(in.KelasID, 10)+" · "+strconv.Itoa(n)+" siswa")
+
 	// Hanya untuk absensi hari ini (mengisi ulang hari lampau tidak memicu pesan ke orang tua).
 	dikabari := 0
 	if len(baruAlfa) > 0 && in.Tanggal == a.hariIni() && a.waSiap(r.Context()) && !a.pengaturanMati(r.Context(), "wa_absensi") {
