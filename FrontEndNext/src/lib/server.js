@@ -1,8 +1,18 @@
-// Pengambilan data di SERVER (Server Components). Hasil di-cache Next.js (ISR),
-// sehingga pengunjung publik mendapat HTML siap pakai tanpa menunggu API.
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api").replace(/\/$/, "")
+import { handleMockRequest } from "./mockDb"
+
+// Pengambilan data di SERVER (Server Components). Jika NEXT_PUBLIC_API_URL tidak disetel,
+// langsung membaca store in-memory agar SSR & build statis langsung terisi tanpa perlu server eksternal.
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "")
 
 export async function serverGet(path, revalidate = 60) {
+  if (!API_URL) {
+    try {
+      const res = await handleMockRequest("GET", path)
+      return res.status >= 200 && res.status < 300 ? res.data : null
+    } catch {
+      return null
+    }
+  }
   try {
     const res = await fetch(API_URL + path, { next: { revalidate }, headers: { Accept: "application/json" } })
     if (!res.ok) return null

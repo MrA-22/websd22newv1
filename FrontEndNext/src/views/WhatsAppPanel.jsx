@@ -67,7 +67,7 @@ export default function WhatsAppPanel() {
                   <Saklar checked={d.absensi} disabled={!d.otomatis || menyimpan === "absensi"} onChange={(v) => ubah("absensi", v)}
                     judul="Kabari orang tua saat siswa tercatat alfa hari ini"
                     ket="Dikirim ±3 menit setelah absensi disimpan, hanya bila status masih alfa (salah klik yang cepat dikoreksi tidak terkirim). Absensi tanggal lampau tidak memicu pesan." />
-                  <p className="text-sm text-slate-600"><b>Pengumuman:</b> dicentang per pengumuman di menu Pengumuman ("Kirim juga lewat WhatsApp ke orang tua"), dikirim bertahap ke semua nomor orang tua yang valid.</p>
+                  <p className="text-sm text-slate-600"><b>Pengumuman:</b> dicentang per pengumuman di menu Pengumuman (&ldquo;Kirim juga lewat WhatsApp ke orang tua&rdquo;), dikirim bertahap ke semua nomor orang tua yang valid.</p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                   <Input label="Kirim pesan uji ke nomor" type="tel" inputMode="tel" value={nomor} onChange={(e) => setNomor(e.target.value)} placeholder="081234567890" className="sm:w-64" />
@@ -94,7 +94,7 @@ export default function WhatsAppPanel() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-xs text-slate-400">"Terkirim" berarti diterima Fonnte untuk diantrikan; status akhir di HP penerima dapat dilihat di dashboard Fonnte.</p>
+              <p className="mt-2 text-xs text-slate-400">&ldquo;Terkirim&rdquo; berarti diterima Fonnte untuk diantrikan; status akhir di HP penerima dapat dilihat di dashboard Fonnte.</p>
             </Card>
           )}
         </div>
