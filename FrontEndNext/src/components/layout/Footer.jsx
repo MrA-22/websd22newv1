@@ -35,18 +35,6 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
     </div>
   )
 
-  const tautan = (
-    <div>
-      <p className="mb-3 text-sm font-semibold text-slate-900">Tautan</p>
-      <ul className="space-y-2 text-sm text-slate-600">
-        <li><Link className="hover:text-blue-600" href="/artikel">Artikel</Link></li>
-        <li><Link className="hover:text-blue-600" href="/galery">Galeri</Link></li>
-        <li><Link className="hover:text-blue-600" href="/contact">Kontak</Link></li>
-        <li><Link className="hover:text-blue-600" href="/loginorangtua">Portal Orang Tua</Link></li>
-      </ul>
-    </div>
-  )
-
   const hubungi = (
     <div>
       <p className="mb-3 text-sm font-semibold text-slate-900">Hubungi Kami</p>
