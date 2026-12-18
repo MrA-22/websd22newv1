@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { HiOutlineCalendar, HiOutlineClipboardList, HiOutlineLogin, HiOutlineMail, HiOutlineNewspaper, HiOutlinePhotograph, HiOutlineSearch, HiOutlineViewGrid } from "react-icons/hi"
+import { HiOutlineCalendar, HiOutlineClipboardList, HiOutlineLogin, HiOutlineMail, HiOutlineNewspaper, HiOutlinePhotograph, HiOutlineSearch, HiOutlineSparkles, HiOutlineViewGrid } from "react-icons/hi"
 import { getIdentitas } from "../../lib/api"
 import { useAuth, homeFor } from "../../lib/auth"
 import { useQuery, useEscape } from "../../lib/hooks"
@@ -16,6 +16,7 @@ const NAV = [
   { to: "/artikel", label: "Artikel", Ikon: HiOutlineNewspaper },
   { to: "/galery", label: "Galeri", Ikon: HiOutlinePhotograph },
   { to: "/kalender", label: "Kalender", Ikon: HiOutlineCalendar },
+  { to: "/ekstrakurikuler", label: "Ekskul", Ikon: HiOutlineSparkles },
   { to: "/ppdb", label: "PPDB", Ikon: HiOutlineClipboardList },
   { to: "/contact", label: "Kontak", Ikon: HiOutlineMail },
 ]

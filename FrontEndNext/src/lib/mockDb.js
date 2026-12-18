@@ -294,6 +294,8 @@ function createInitialState() {
     ].join("\n"),
     sejarah:
       "Sekolah ini berdiri untuk melayani pendidikan bagi masyarakat sekitar dan terus berkembang dari tahun ke tahun dalam mutu pembelajaran maupun sarana prasarana.",
+    sambutan:
+      "Assalamu'alaikum warahmatullahi wabarakatuh. Selamat datang di portal resmi sekolah kami. Melalui platform digital ini, kami berkomitmen menghadirkan informasi pendidikan yang transparan, mudah diakses orang tua, serta mendukung tumbuhnya generasi yang beriman, cerdas, dan berkarakter.",
     prestasi: [
       {
         id: 1,
@@ -394,6 +396,161 @@ function createInitialState() {
         { id: 2, url: DEFAULT_LATAR_FOTO, keterangan: "Lingkungan sekolah" },
       ],
     },
+    {
+      id: 2,
+      judul: "Upacara & Pembinaan Karakter",
+      deskripsi: "Kegiatan pembiasaan disiplin, upacara hari Senin, dan apel pagi siswa.",
+      tanggal: isoDay(-12),
+      cover_url: DEFAULT_LATAR_FOTO,
+      jumlah_foto: 2,
+      foto: [
+        { id: 3, url: DEFAULT_LATAR_FOTO, keterangan: "Halaman sekolah saat kegiatan pagi" },
+        { id: 4, url: DEFAULT_AVATAR_SISWA, keterangan: "Siswa berprestasi" },
+      ],
+    },
+    {
+      id: 3,
+      judul: "Prestasi & Apresiasi Siswa",
+      deskripsi: "Momen penyerahan piala dan penghargaan bagi siswa-siswi berprestasi.",
+      tanggal: isoDay(-20),
+      cover_url: DEFAULT_AVATAR_SISWA,
+      jumlah_foto: 2,
+      foto: [
+        { id: 5, url: DEFAULT_AVATAR_SISWA, keterangan: "Perwakilan siswa penerima penghargaan" },
+        { id: 6, url: DEFAULT_ARTIKEL_FOTO, keterangan: "Sesi foto bersama" },
+      ],
+    },
+  ]
+
+  const ekskul = [
+    {
+      id: 1,
+      nama: "Pramuka",
+      kategori: "Kepanduan",
+      hari: "Jumat",
+      jam: "14.30 – 16.30 WITA",
+      lokasi: "Lapangan Sekolah",
+      pembina: "Hendra Wijaya, S.Or.",
+      deskripsi: "Melatih kemandirian, kedisiplinan, kerja sama tim, dan kepemimpinan melalui kegiatan kepanduan.",
+    },
+    {
+      id: 2,
+      nama: "Futsal & Olahraga",
+      kategori: "Olahraga",
+      hari: "Rabu & Sabtu",
+      jam: "15.00 – 17.00 WITA",
+      lokasi: "Lapangan Olahraga",
+      pembina: "Hendra Wijaya, S.Or.",
+      deskripsi: "Pembinaan kebugaran jasmani, sportivitas, dan persiapan turnamen antar sekolah.",
+    },
+    {
+      id: 3,
+      nama: "Seni Tari & Paduan Suara",
+      kategori: "Seni",
+      hari: "Kamis",
+      jam: "14.30 – 16.00 WITA",
+      lokasi: "Aula Sekolah",
+      pembina: "Andi Mappanyukki, S.Sn.",
+      deskripsi: "Mengasah bakat seni suara, tari kreasi daerah, dan penampilan acara resmi sekolah.",
+    },
+    {
+      id: 4,
+      nama: "Klub Sains & Matematika (OSN)",
+      kategori: "Akademik",
+      hari: "Selasa",
+      jam: "14.00 – 15.30 WITA",
+      lokasi: "Perpustakaan",
+      pembina: "Siti Rahmawati, S.Pd.",
+      deskripsi: "Pendalaman logika, eksperimen sains, dan persiapan olimpiade tingkat kota hingga provinsi.",
+    },
+    {
+      id: 5,
+      nama: "Rohis & Pembinaan Keagamaan",
+      kategori: "Keagamaan",
+      hari: "Jumat",
+      jam: "13.30 – 14.30 WITA",
+      lokasi: "Musala Sekolah",
+      pembina: "Nurhaliza, S.Pd.I",
+      deskripsi: "Pembinaan akhlak mulia, tadarus, dan kegiatan peringatan hari besar keagamaan.",
+    },
+    {
+      id: 6,
+      nama: "Palang Merah Remaja (PMR)",
+      kategori: "Kepanduan",
+      hari: "Sabtu",
+      jam: "09.00 – 11.00 WITA",
+      lokasi: "Ruang UKS",
+      pembina: "Dewi Anggraini, S.Pd.",
+      deskripsi: "Edukasi pertolongan pertama, pola hidup sehat, dan kepedulian sosial di lingkungan sekolah.",
+    },
+  ]
+
+  const dokumen = [
+    {
+      id: "kalender-pendidikan",
+      judul: `Kalender Pendidikan TA ${identitas.tahun_ajaran}`,
+      kategori: "Akademik",
+      format: "PDF",
+      ukuran: "Ringkasan Resmi",
+      diperbarui: isoDay(-10),
+      deskripsi: "Jadwal hari efektif belajar, penilaian tengah/akhir semester, pembagian rapor, dan hari libur sekolah.",
+      isi: [
+        "1. Awal Semester Ganjil: Juli — Masa Pengenalan Lingkungan Sekolah (MPLS) & awal KBM.",
+        "2. Penilaian Tengah Semester (PTS) Ganjil: Pertengahan September.",
+        "3. Penilaian Akhir Semester (PAS) Ganjil & Pembagian Rapor: Awal–Pertengahan Desember.",
+        "4. Libur Akhir Semester Ganjil: Akhir Desember — Awal Januari.",
+        "5. Awal Semester Genap & PTS Genap: Januari – Maret.",
+        "6. Penilaian Akhir Tahun (PAT) & Kenaikan Kelas: Mei – Juni.",
+      ],
+    },
+    {
+      id: "panduan-ppdb",
+      judul: `Formulir & Panduan PPDB ${nowYear}`,
+      kategori: "PPDB",
+      format: "PDF",
+      ukuran: "Panduan Lengkap",
+      diperbarui: isoDay(-4),
+      deskripsi: "Alur pendaftaran peserta didik baru, daftar berkas persyaratan verifikasi, dan jadwal daftar ulang.",
+      isi: [
+        "1. Pendaftaran dilakukan secara online melalui menu PPDB pada website sekolah.",
+        "2. Siapkan salinan Akta Kelahiran, Kartu Keluarga (KK), dan pas foto berwarna 3x4.",
+        "3. Setelah mengisi formulir, catat Nomor Pendaftaran untuk mengecek status seleksi secara berkala.",
+        "4. Peserta yang dinyatakan diterima wajib melakukan daftar ulang sesuai jadwal yang ditetapkan panitia.",
+      ],
+    },
+    {
+      id: "tata-tertib",
+      judul: "Tata Tertib Peserta Didik",
+      kategori: "Kesiswaan",
+      format: "PDF",
+      ukuran: "Pedoman Siswa",
+      diperbarui: isoDay(-18),
+      deskripsi: "Aturan kehadiran, seragam sekolah, kedisiplinan belajar, dan etika pergaulan warga sekolah.",
+      isi: [
+        "1. Peserta didik hadir di sekolah paling lambat 10 menit sebelum bel masuk berbunyi.",
+        "2. Mengenakan seragam lengkap dan rapi sesuai jadwal hari sekolah.",
+        "3. Menjaga kebersihan, ketertiban, serta merawat fasilitas ruang kelas dan lingkungan sekolah.",
+        "4. Apabila berhalangan hadir karena sakit atau izin, orang tua/wali wajib memberi keterangan kepada wali kelas.",
+        "5. Menghormati kepala sekolah, guru, tenaga kependidikan, serta sesama peserta didik.",
+      ],
+    },
+    {
+      id: "jadwal-ekskul",
+      judul: "Jadwal Kegiatan Ekstrakurikuler",
+      kategori: "Ekstrakurikuler",
+      format: "PDF",
+      ukuran: "Jadwal Mingguan",
+      diperbarui: isoDay(-6),
+      deskripsi: "Rekap jadwal latihan rutin, pembina, dan lokasi kegiatan ekstrakurikuler aktif semester berjalan.",
+      isi: [
+        "1. Selasa (14.00–15.30): Klub Sains & Matematika (OSN) — Perpustakaan.",
+        "2. Rabu & Sabtu (15.00–17.00): Futsal & Olahraga — Lapangan Olahraga.",
+        "3. Kamis (14.30–16.00): Seni Tari & Paduan Suara — Aula Sekolah.",
+        "4. Jumat (13.30–14.30): Rohis & Pembinaan Keagamaan — Musala Sekolah.",
+        "5. Jumat (14.30–16.30): Pramuka — Lapangan Sekolah.",
+        "6. Sabtu (09.00–11.00): Palang Merah Remaja (PMR) — Ruang UKS.",
+      ],
+    },
   ]
 
   const nilai = []
@@ -479,11 +636,14 @@ function createInitialState() {
     profil,
     kegiatan,
     album,
+    ekskul,
+    dokumen,
     nilai,
     jadwal,
     ppdb,
     ppdbInfo: {
       buka: true,
+      terbuka: true,
       tahun: String(nowYear),
       info: "Pendaftaran dibuka sampai kuota terpenuhi.\nBerkas yang disiapkan saat verifikasi: akta kelahiran, kartu keluarga, dan pas foto 3x4.",
     },
@@ -599,7 +759,32 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
     return { status: 200, data: db.pengumuman.filter((p) => !p.berlaku_sampai || p.berlaku_sampai >= new Date().toISOString().slice(0, 10)) }
   }
   if (method === "GET" && path === "/pengumuman/semua") return { status: 200, data: db.pengumuman }
-  if (method === "GET" && path === "/kegiatan") return { status: 200, data: db.kegiatan }
+  if (method === "GET" && path === "/kegiatan") {
+    const today = new Date().toISOString().slice(0, 10)
+    const mapItem = (k) => ({
+      ...k,
+      tanggal_mulai: k.mulai,
+      tanggal_selesai: k.selesai,
+      kategori: k.jenis,
+    })
+    let rows = db.kegiatan.map(mapItem)
+    const mendatang = Number(query.mendatang || 0)
+    if (mendatang > 0) {
+      rows = rows
+        .filter((k) => (k.selesai || k.mulai) >= today)
+        .sort((a, b) => String(a.mulai).localeCompare(String(b.mulai)))
+        .slice(0, mendatang)
+    } else if (query.bulan) {
+      const ym = String(query.bulan)
+      const awal = `${ym}-01`
+      const [yy, mm] = ym.split("-").map(Number)
+      const nextMonth = mm === 12 ? `${yy + 1}-01-01` : `${yy}-${String(mm + 1).padStart(2, "0")}-01`
+      rows = rows.filter((k) => k.mulai < nextMonth && (k.selesai || k.mulai) >= awal)
+    }
+    return { status: 200, data: rows }
+  }
+  if (method === "GET" && path === "/ekskul") return { status: 200, data: db.ekskul }
+  if (method === "GET" && path === "/dokumen") return { status: 200, data: db.dokumen }
   if (method === "GET" && path === "/album") {
     return {
       status: 200,
@@ -611,7 +796,9 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
     const found = db.album.find((a) => a.id === id)
     return found ? { status: 200, data: found } : { status: 404, data: { message: "Album tidak ditemukan" } }
   }
-  if (method === "GET" && path === "/ppdb/info") return { status: 200, data: db.ppdbInfo }
+  if (method === "GET" && path === "/ppdb/info") {
+    return { status: 200, data: { ...db.ppdbInfo, terbuka: Boolean(db.ppdbInfo.buka) } }
+  }
 
   // ===== AUTH =====
   if (method === "POST" && path === "/login") {

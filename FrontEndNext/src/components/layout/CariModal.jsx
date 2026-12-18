@@ -12,6 +12,7 @@ const HALAMAN = [
   { label: "Artikel", to: "/artikel", kata: "artikel berita kabar" },
   { label: "Galeri", to: "/galery", kata: "galeri foto album dokumentasi" },
   { label: "Kalender Kegiatan", to: "/kalender", kata: "kalender kegiatan agenda ujian libur rapat" },
+  { label: "Ekstrakurikuler & Unduhan", to: "/ekstrakurikuler", kata: "ekskul ekstrakurikuler unduhan dokumen pdf pramuka drumband silat" },
   { label: "PPDB Online", to: "/ppdb", kata: "ppdb pendaftaran siswa baru daftar status" },
   { label: "Profil Sekolah", to: "/profil", kata: "profil visi misi prestasi fasilitas sejarah" },
   { label: "Kontak", to: "/contact", kata: "kontak alamat telepon whatsapp hubungi" },

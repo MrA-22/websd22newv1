@@ -43,6 +43,15 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
       {wa && (
         <a href={wa} target="_blank" rel="noreferrer" className="btn btn-success btn-sm mt-4"><FaWhatsapp /> Chat WhatsApp</a>
       )}
+      <div className="mt-5 border-t border-slate-100 pt-4">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Tautan Cepat</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+          <Link href="/ekstrakurikuler" className="text-slate-600 transition hover:text-blue-600">Ekstrakurikuler</Link>
+          <Link href="/ekstrakurikuler#unduhan" className="text-slate-600 transition hover:text-blue-600">Unduhan PDF</Link>
+          <Link href="/profil" className="text-slate-600 transition hover:text-blue-600">Profil &amp; Fasilitas</Link>
+          <Link href="/ppdb" className="text-slate-600 transition hover:text-blue-600">PPDB Online</Link>
+        </div>
+      </div>
     </div>
   )
 

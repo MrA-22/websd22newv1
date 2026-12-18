@@ -8,16 +8,20 @@ import {
   HiOutlineAcademicCap,
   HiOutlineBookOpen,
   HiOutlineOfficeBuilding,
+  HiOutlinePhotograph,
+  HiOutlineSparkles,
   HiOutlineUserGroup,
   HiOutlineUsers,
   HiOutlineX,
 } from "react-icons/hi";
-import { getBeranda, getProfil } from "../lib/api";
+import { getAlbumList, getBeranda, getProfil } from "../lib/api";
 import { useQuery } from "../lib/hooks";
 import { tanggal } from "../lib/format";
 import { Avatar, Card, ErrorState, Skeleton } from "../components/ui";
 import PengumumanList from "../components/PengumumanList";
 import PrestasiBeranda from "../components/PrestasiBeranda";
+import PpdbBanner from "../components/PpdbBanner";
+import AgendaTerdekat from "../components/AgendaTerdekat";
 
 const SiswaChart = dynamic(() => import("../components/charts/SiswaChart"), {
   ssr: false,
@@ -312,6 +316,188 @@ function AparatInfiniteTrack({ guruList }) {
   );
 }
 
+function SambutanKepalaSekolah({ kepalaSekolah, identitas, profil }) {
+  const namaKepsek = kepalaSekolah?.nama_guru || identitas?.namakp_sekolah;
+  const sambutan = (profil?.sambutan || "").trim() ||
+    `Selamat datang di website resmi ${identitas?.nama_sekolah || "sekolah kami"}. Kami berkomitmen menghadirkan pendidikan berkualitas yang menumbuhkan kecerdasan, karakter mulia, dan prestasi siswa.`;
+  const visi = (profil?.visi || "").trim();
+
+  if (!namaKepsek && !sambutan) return null;
+
+  return (
+    <section aria-labelledby="judul-sambutan">
+      <Card className="overflow-hidden p-5 sm:p-7">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
+          <div className="flex shrink-0 items-center gap-4 sm:flex-col sm:text-center">
+            <div className="h-20 w-20 overflow-hidden rounded-2xl bg-slate-100 ring-2 ring-blue-100 sm:h-28 sm:w-28">
+              <AparatFoto
+                src={kepalaSekolah?.foto_url}
+                name={namaKepsek}
+                avatarSize="h-20 w-20 text-xl sm:h-28 sm:w-28 sm:text-2xl"
+              />
+            </div>
+            <div className="sm:max-w-[160px]">
+              <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
+                Kepala Sekolah
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-slate-900 sm:text-base">
+                {namaKepsek || "Kepala Sekolah"}
+              </p>
+            </div>
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-3">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+              <HiOutlineAcademicCap className="h-4 w-4" aria-hidden="true" />
+              <h2 id="judul-sambutan">Sambutan Kepala Sekolah</h2>
+            </div>
+
+            <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700 sm:text-base">
+              &ldquo;{sambutan}&rdquo;
+            </p>
+
+            {visi && (
+              <p className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                <span className="font-semibold text-slate-800">Visi Sekolah:</span> {visi}
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link href="/profil" className="btn btn-soft btn-sm">
+                Profil Sekolah →
+              </Link>
+              <Link href="/ekstrakurikuler" className="btn btn-secondary btn-sm">
+                <HiOutlineSparkles className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                Ekstrakurikuler &amp; Unduhan
+              </Link>
+            </div>
+          </div>
+        </div>
+      </Card>
+    </section>
+  );
+}
+
+function MediaCover({ src, alt, fallbackIcon: FallbackIcon }) {
+  const [imgErr, setImgErr] = useState(false);
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [src]);
+
+  if (src && !imgErr) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        onError={() => setImgErr(true)}
+        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-400">
+      <FallbackIcon className="h-10 w-10" aria-hidden="true" />
+    </div>
+  );
+}
+
+function FasilitasDanGaleri({ fasilitas = [], albumList = [] }) {
+  const fasList = Array.isArray(fasilitas) ? fasilitas.slice(0, 3) : [];
+  const albList = Array.isArray(albumList) ? albumList.slice(0, 3) : [];
+
+  if (!fasList.length && !albList.length) return null;
+
+  return (
+    <div className="space-y-12">
+      {albList.length > 0 && (
+        <section aria-labelledby="judul-galeri-beranda">
+          <div className="mb-5 flex items-center justify-between gap-2">
+            <h2
+              id="judul-galeri-beranda"
+              className="flex items-center gap-2 text-xl font-bold text-slate-900 sm:text-2xl"
+            >
+              <HiOutlinePhotograph className="h-6 w-6 text-blue-600" aria-hidden="true" />
+              Galeri Kegiatan Terbaru
+            </h2>
+            <Link
+              href="/galery"
+              className="text-sm font-semibold text-blue-600 hover:underline"
+            >
+              Semua galeri →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {albList.map((a) => (
+              <Link
+                key={a.id}
+                href={`/galery/${a.id}`}
+                className="card group overflow-hidden p-0 transition hover:-translate-y-0.5 hover:shadow-lift"
+              >
+                <div className="aspect-video w-full overflow-hidden bg-slate-100">
+                  <MediaCover
+                    src={a.cover_url}
+                    alt={a.judul || "Album kegiatan"}
+                    fallbackIcon={HiOutlinePhotograph}
+                  />
+                </div>
+                <div className="p-4">
+                  <h3 className="line-clamp-1 font-bold text-slate-900">{a.judul}</h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {tanggal(a.tanggal)} · {a.jumlah_foto || 0} foto
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {fasList.length > 0 && (
+        <section aria-labelledby="judul-fasilitas-beranda">
+          <div className="mb-5 flex items-center justify-between gap-2">
+            <h2
+              id="judul-fasilitas-beranda"
+              className="flex items-center gap-2 text-xl font-bold text-slate-900 sm:text-2xl"
+            >
+              <HiOutlineOfficeBuilding className="h-6 w-6 text-blue-600" aria-hidden="true" />
+              Fasilitas Sekolah
+            </h2>
+            <Link
+              href="/profil#fasilitas"
+              className="text-sm font-semibold text-blue-600 hover:underline"
+            >
+              Selengkapnya →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {fasList.map((f) => (
+              <Card key={f.id} className="group overflow-hidden p-0">
+                <div className="aspect-video w-full overflow-hidden bg-slate-100">
+                  <MediaCover
+                    src={f.foto_url}
+                    alt={f.nama || "Fasilitas sekolah"}
+                    fallbackIcon={HiOutlineOfficeBuilding}
+                  />
+                </div>
+                <div className="p-4">
+                  <h3 className="font-bold text-slate-900">{f.nama}</h3>
+                  {f.deskripsi && (
+                    <p className="mt-1 line-clamp-2 text-sm text-slate-600">{f.deskripsi}</p>
+                  )}
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 function ArtikelModal({ artikel, onClose }) {
   useEffect(() => {
     if (!artikel) return;
@@ -400,8 +586,9 @@ function ArtikelModal({ artikel, onClose }) {
   );
 }
 
-export default function Home({ initial = null, initialProfil = null }) {
+export default function Home({ initial = null, initialProfil = null, initialAlbum = null }) {
   const profil = useQuery("/profil", getProfil, { persist: true, initialData: initialProfil });
+  const album = useQuery("/album", getAlbumList, { persist: true, initialData: initialAlbum });
   const { data, loading, error, refetch } = useQuery("/beranda", getBeranda, {
     persist: true,
     initialData: initial,
@@ -502,7 +689,7 @@ export default function Home({ initial = null, initialProfil = null }) {
         </div>
       </section>
 
-      {/* ===== 2. ARTIKEL TERBARU (KIRI) & APARAT SEKOLAH (KANAN) ===== */}
+      {/* ===== 2. ARTIKEL TERBARU (KIRI DESKTOP) & APARAT SEKOLAH (KANAN DESKTOP / DULUAN DI ANDROID) ===== */}
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
         <div className="order-2 min-w-0 lg:order-1 lg:col-span-6">
           <div className="mb-5 flex items-center justify-between gap-2">
@@ -565,7 +752,10 @@ export default function Home({ initial = null, initialProfil = null }) {
         </div>
       </section>
 
-      {/* ===== 3. STATISTIK ===== */}
+      {/* ===== BANNER PPDB ONLINE ===== */}
+      <PpdbBanner />
+
+      {/* ===== STATISTIK ===== */}
       <section
         aria-label="Statistik sekolah"
         className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
@@ -589,9 +779,25 @@ export default function Home({ initial = null, initialProfil = null }) {
         ))}
       </section>
 
+      {/* ===== SAMBUTAN KEPALA SEKOLAH ===== */}
+      <SambutanKepalaSekolah
+        kepalaSekolah={kepalaSekolah}
+        identitas={id}
+        profil={profil.data}
+      />
+
+      {/* ===== PENGUMUMAN & AGENDA TERDEKAT ===== */}
       <PengumumanList title="Pengumuman Sekolah" limit={3} />
 
+      <AgendaTerdekat limit={4} />
+
       <PrestasiBeranda prestasi={profil.data?.prestasi} />
+
+      {/* ===== FASILITAS & GALERI KEGIATAN TERBARU ===== */}
+      <FasilitasDanGaleri
+        fasilitas={profil.data?.fasilitas}
+        albumList={album.data}
+      />
 
       {/* ===== CHART ===== */}
       {chart.length > 0 && (
