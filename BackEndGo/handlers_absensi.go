@@ -210,14 +210,13 @@ func (a *App) absensiSimpan(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 
-	const upsertSQL = `INSERT INTO absensi_harian (id_siswa, id_kelas, tanggal, status, keterangan, dicatat_oleh, diperbarui)
-		VALUES ($1, $2, $3::date, $4, $5, $6, NOW())
+	const upsertSQL = `INSERT INTO absensi_harian (id_siswa, id_kelas, tanggal, status, keterangan, dicatat_oleh)
+		VALUES ($1, $2, $3::date, $4, $5, $6)
 		ON CONFLICT (id_siswa, tanggal) DO UPDATE SET
 			status = EXCLUDED.status,
 			keterangan = EXCLUDED.keterangan,
 			id_kelas = EXCLUDED.id_kelas,
-			dicatat_oleh = EXCLUDED.dicatat_oleh,
-			diperbarui = NOW()`
+			dicatat_oleh = EXCLUDED.dicatat_oleh`
 
 	stmt, err := tx.PrepareContext(r.Context(), upsertSQL)
 	if err != nil {
