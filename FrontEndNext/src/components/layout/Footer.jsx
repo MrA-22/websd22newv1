@@ -8,9 +8,6 @@ import { useQuery } from "../../lib/hooks"
 import { barisMisi } from "../../lib/profil"
 import PasangAplikasi from "../PasangAplikasi"
 
-// Tiga bagian footer: (1) Sejarah sekolah, (2) Visi & Misi, (3) format footer awal (logo, tautan, hubungi kami).
-// Bila sejarah / visi-misi belum diisi di menu Halaman Profil, bagian itu disembunyikan; bila keduanya kosong,
-// tampilan kembali persis footer awal (tiga kolom logo | tautan | hubungi kami).
 const KOLOM = { 1: "md:grid-cols-1", 2: "md:grid-cols-2", 3: "md:grid-cols-3" }
 
 export default function Footer({ initialIdentitas = null, initialProfil = null }) {
@@ -52,7 +49,13 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
   // ---- bagian baru ----
   const bagianSejarah = sejarah !== "" && (
     <section aria-labelledby="footer-sejarah">
-      <h2 id="footer-sejarah" className="mb-3 text-sm font-semibold text-slate-900">Sejarah Sekolah</h2>
+      <div className="mb-3 flex items-center gap-2.5">
+        <img src="/tutwuri.png" alt="" className="h-9 w-9 object-contain" loading="lazy" />
+        <div>
+          <p className="gradient-text text-lg font-bold leading-tight">{data?.nama_sekolah || "Sekolah"}</p>
+          <h2 id="footer-sejarah" className="text-xs font-semibold text-slate-500">Sejarah Sekolah</h2>
+        </div>
+      </div>
       <p className="line-clamp-6 whitespace-pre-line text-sm leading-relaxed text-slate-600">{sejarah}</p>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link href="/profil" className="text-sm font-semibold text-blue-600 hover:underline">Baca selengkapnya →</Link>
@@ -80,7 +83,7 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
   )
 
   const tigaBagian = Boolean(bagianSejarah || bagianVisiMisi)
-  const jumlahKolom = tigaBagian ? 1 + (bagianSejarah ? 1 : 0) + (bagianVisiMisi ? 1 : 0) : 3
+  const jumlahKolom = tigaBagian ? 1 + (bagianSejarah ? 1 : 0) + (bagianVisiMisi ? 1 : 0) : 2
 
   return (
     <footer className="mt-16 border-t border-slate-200 bg-white">
@@ -90,8 +93,7 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
             {bagianSejarah}
             {bagianVisiMisi}
             <div className="space-y-8">
-              {merek}
-              {tautan}
+              {!bagianSejarah && merek}
               {hubungi}
               {!bagianSejarah && <PasangAplikasi />}
             </div>
@@ -99,7 +101,6 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
         ) : (
           <>
             {merek}
-            {tautan}
             {hubungi}
           </>
         )}
