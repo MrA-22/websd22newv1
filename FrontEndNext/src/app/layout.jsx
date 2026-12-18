@@ -28,7 +28,6 @@ export default function RootLayout({ children }) {
   return (
     <html lang="id" className={inter.variable} suppressHydrationWarning>
       <head>
-        {/* Pasang mode gelap sebelum halaman digambar agar tidak berkedip */}
         <script dangerouslySetInnerHTML={{ __html: SKRIP_TEMA }} />
       </head>
       <body>
