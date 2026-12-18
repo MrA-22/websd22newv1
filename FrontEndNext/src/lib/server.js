@@ -15,6 +15,10 @@ export async function serverGet(path, revalidate = 60) {
   }
   try {
     const res = await fetch(API_URL + path, { next: { revalidate }, headers: { Accept: "application/json" } })
+    if (res.status === 404 && (path === "/ekskul" || path === "/dokumen")) {
+      const local = await handleMockRequest("GET", path)
+      return local.status >= 200 && local.status < 300 ? local.data : null
+    }
     if (!res.ok) return null
     return await res.json()
   } catch {

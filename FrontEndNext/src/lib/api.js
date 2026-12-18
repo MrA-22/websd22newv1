@@ -1,4 +1,5 @@
 import { API_URL, ApiError, get, post, put, del, getSession, invalidate } from "./http"
+import { createDefaultDokumen, createDefaultEkskul } from "./publicDefaults"
 
 const afterWrite = (...prefixes) => (res) => {
   invalidate(...prefixes)
@@ -170,8 +171,16 @@ export const addCatatan = (data) => post("/catatan", data)
 export const deleteCatatan = (id) => del(`/catatan/${id}`)
 export const getRaporKelas = (kelas_id) => get("/rapor", { query: { kelas_id }, ttl: 0, force: true })
 export const saveCatatanRapor = (data) => put("/rapor/catatan", data)
-export const getEkskul = () => get("/ekskul", { ttl: 60000 })
-export const getDokumen = () => get("/dokumen", { ttl: 60000 })
+export const getEkskul = () =>
+  get("/ekskul", { ttl: 60000 }).catch((err) => {
+    if (err?.status === 404) return createDefaultEkskul()
+    throw err
+  })
+export const getDokumen = () =>
+  get("/dokumen", { ttl: 60000 }).catch((err) => {
+    if (err?.status === 404) return createDefaultDokumen()
+    throw err
+  })
 
 export async function unduhEkspor(jenis, query) {
   const qs = query ? new URLSearchParams(Object.entries(query).filter(([, v]) => v != null && v !== "")).toString() : ""

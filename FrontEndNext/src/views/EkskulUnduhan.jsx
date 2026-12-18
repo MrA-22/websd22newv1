@@ -50,7 +50,14 @@ export default function EkskulUnduhan({
     [daftarEkskul, kategori]
   )
 
-  const daftarDokumen = useMemo(() => dokumen.data || [], [dokumen.data])
+  const daftarDokumen = useMemo(() => {
+    const list = dokumen.data || []
+    const ta = identitas.data?.tahun_ajaran
+    if (!ta) return list
+    return list.map((d) =>
+      d.id === "kalender-pendidikan" ? { ...d, judul: `Kalender Pendidikan TA ${ta}` } : d
+    )
+  }, [dokumen.data, identitas.data?.tahun_ajaran])
 
   const unduhDokumenPdf = async (doc) => {
     setMengunduh(doc.id)
