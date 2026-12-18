@@ -897,6 +897,92 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
     return { status: 200, data: { message: "Catatan wali disimpan" } }
   }
 
+  if (method === "GET" && path === "/catatan") {
+    const idSiswa = Number(query.id_siswa || 0)
+    return { status: 200, data: (db.catatanSiswa || []).filter((c) => c.id_siswa === idSiswa) }
+  }
+  if (method === "POST" && path === "/catatan") {
+    if (!db.catatanSiswa) db.catatanSiswa = []
+    const item = {
+      id: nextId(),
+      id_siswa: Number(body?.id_siswa || 0),
+      isi: String(body?.isi || ""),
+      dibuat_oleh: user?.name || "Admin",
+      peran: user?.role || "admin",
+      dibuat: new Date().toISOString(),
+    }
+    db.catatanSiswa.unshift(item)
+    return { status: 201, data: { message: "Catatan disimpan", data: item } }
+  }
+  if (method === "DELETE" && /^\/catatan\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    db.catatanSiswa = (db.catatanSiswa || []).filter((c) => c.id !== id)
+    return { status: 200, data: { message: "Catatan dihapus" } }
+  }
+
+  if (method === "GET" && path === "/rapor") {
+    const kelasId = Number(query.kelas_id || 0)
+    const kelasObj = db.kelas.find((k) => k.id_kelas === kelasId)
+    const siswaKelas = db.siswa.filter((s) => s.id_kelas === kelasId)
+    const data = siswaKelas.map((s, idx) => {
+      const nList = db.nilai.filter((n) => n.id_siswa === s.id_siswa)
+      const rata = nList.length ? Math.round((nList.reduce((a, b) => a + b.nilai, 0) / nList.length) * 10) / 10 : 0
+      const cat = db.catatanWali.find((c) => c.id_siswa === s.id_siswa)?.catatan || ""
+      return {
+        siswa: { ...s, nama_kelas: kelasObj?.nama_kelas || s.nama_kelas },
+        nilai: nList,
+        rata_rata: rata,
+        peringkat: idx + 1,
+        absensi: { hadir: 18, sakit: 1, izin: 0, alfa: 0 },
+        catatan: cat,
+      }
+    })
+    return {
+      status: 200,
+      data: {
+        tahun_ajaran: db.identitas.tahun_ajaran,
+        semester: db.identitas.semester,
+        identitas: { ...db.identitas, kepala_sekolah: db.identitas.namakp_sekolah },
+        data,
+      },
+    }
+  }
+  if (method === "PUT" && path === "/rapor/catatan") {
+    const idSiswa = Number(body?.id_siswa || 0)
+    const catatan = String(body?.catatan || "").trim()
+    const idx = db.catatanWali.findIndex((c) => c.id_siswa === idSiswa)
+    if (!catatan) {
+      if (idx >= 0) db.catatanWali.splice(idx, 1)
+    } else if (idx >= 0) {
+      db.catatanWali[idx].catatan = catatan
+    } else {
+      db.catatanWali.push({ id: nextId(), id_siswa: idSiswa, catatan })
+    }
+    return { status: 200, data: { message: "Catatan wali kelas disimpan" } }
+  }
+
+  if (method === "GET" && /^\/ekspor\/[a-z0-9_-]+$/i.test(path)) {
+    const jenis = path.split("/")[2]
+    let csv = "Info\nData kosong\n"
+    if (jenis === "siswa") {
+      csv = ["NISN,Nama,Tanggal Lahir,Kelas,Alamat,No HP Orang Tua", ...db.siswa.map((s) => `${s.nisn},"${s.nama_siswa}",${s.tgll_siswa},"${s.nama_kelas}","${s.alamat}",${s.nohp_ortu}`)].join("\n")
+    } else if (jenis === "guru") {
+      csv = ["NUPTK,Nama,Tanggal Lahir,Mengajar,Jabatan,Alamat,No HP", ...db.guru.map((g) => `${g.nuptk},"${g.nama_guru}",${g.tgll_guru},"${g.mengajar}","${g.jabatan}","${g.alamat_guru}",${g.nohp_guru}`)].join("\n")
+    } else if (jenis === "nilai") {
+      csv = ["NISN,Nama,Kelas,Mata Pelajaran,Tugas,UTS,UAS,Nilai Akhir", ...db.nilai.map((n) => `${n.nisn},"${n.nama_siswa}","${n.nama_kelas}","${n.mapel}",${n.nilai_tugas},${n.nilai_uts},${n.nilai_uas},${n.nilai}`)].join("\n")
+    } else if (jenis === "ppdb") {
+      csv = ["No Pendaftaran,Nama,Status,Orang Tua,No HP", ...db.ppdb.map((p) => `${p.nomor},"${p.nama}",${p.status},"${p.nama_ortu}",${p.hp_ortu}`)].join("\n")
+    } else if (jenis === "log") {
+      csv = ["Waktu,Pelaku,Aksi,Objek,Detail", ...db.logs.map((l) => `${l.waktu},"${l.pelaku}",${l.aksi},"${l.objek}","${l.detail}"`)].join("\n")
+    }
+    return {
+      status: 200,
+      raw: csv,
+      contentType: "text/csv; charset=utf-8",
+      filename: `ekspor_${jenis}.csv`,
+    }
+  }
+
   // Fallback untuk endpoint mutasi lainnya agar tidak gagal 500
   if (method === "GET") return { status: 200, data: [] }
   return { status: 200, data: { message: "Berhasil disimpan (mode in-memory)" } }

@@ -48,6 +48,8 @@ function getFullArticleText(a) {
 }
 
 function ArtikelCard({ a, onSelect }) {
+  const [imgErr, setImgErr] = useState(false);
+
   return (
     <button
       type="button"
@@ -55,12 +57,13 @@ function ArtikelCard({ a, onSelect }) {
       className="card group flex min-h-[116px] w-full shrink-0 flex-col overflow-hidden p-0 text-center transition hover:-translate-y-0.5 hover:shadow-lift sm:min-h-[120px] sm:flex-row sm:text-left"
     >
       <div className="flex h-32 w-full shrink-0 items-center justify-center overflow-hidden bg-slate-100 p-2 sm:h-28 sm:w-28">
-        {a?.foto_url ? (
+        {a?.foto_url && !imgErr ? (
           <img
             src={a.foto_url}
             alt={a?.judul || "Artikel"}
             loading="lazy"
             decoding="async"
+            onError={() => setImgErr(true)}
             className="h-full w-full rounded-xl object-cover transition duration-300 group-hover:scale-105"
           />
         ) : (
@@ -85,39 +88,54 @@ function ArtikelCard({ a, onSelect }) {
   );
 }
 
+function AparatFoto({ src, name, avatarSize }) {
+  const [imgErr, setImgErr] = useState(false);
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [src]);
+
+  if (src && !imgErr) {
+    return (
+      <img
+        src={src}
+        alt={name || "Aparat Sekolah"}
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        onError={() => setImgErr(true)}
+        className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+      <Avatar src={null} name={name} size={avatarSize} />
+    </div>
+  );
+}
+
 function KepalaSekolahCard({ g }) {
   return (
     <div className="flex justify-center">
-      <div className="card group flex w-[54%] max-w-[240px] flex-col overflow-hidden bg-white shadow-soft transition hover:-translate-y-1 hover:shadow-lift sm:w-[44%] sm:max-w-[340px] lg:w-[40%] lg:max-w-[440px]">
-        <div className="aspect-[5/4] w-full shrink-0 overflow-hidden bg-slate-100">
-          {g?.foto_url ? (
-            <img
-              src={g.foto_url}
-              alt={g?.nama_guru || "Kepala Sekolah"}
-              loading="lazy"
-              decoding="async"
-              draggable={false}
-              className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-              <Avatar
-                src={null}
-                name={g?.nama_guru}
-                size="h-20 w-20 text-xl sm:h-24 sm:w-24 sm:text-2xl"
-              />
-            </div>
-          )}
+      <div className="card group flex w-[40%] max-w-[168px] flex-col overflow-hidden bg-white shadow-soft transition hover:-translate-y-1 hover:shadow-lift sm:w-[38%] sm:max-w-[205px]">
+        <div className="aspect-[3/4] w-full shrink-0 overflow-hidden bg-slate-100">
+          <AparatFoto
+            src={g?.foto_url}
+            name={g?.nama_guru}
+            avatarSize="h-14 w-14 text-base sm:h-20 sm:w-20 sm:text-xl"
+          />
         </div>
-        <div className="flex flex-1 flex-col items-center justify-center p-3 text-center sm:p-4 lg:p-5">
-          <p className="line-clamp-1 text-[11px] font-semibold uppercase tracking-wide text-blue-600 sm:text-xs">
+        <div className="flex flex-1 flex-col items-center justify-center p-2.5 text-center sm:p-3.5">
+          <p className="line-clamp-1 text-[10px] font-semibold text-blue-600 sm:text-xs">
             {g?.jabatan || "Kepala Sekolah"}
           </p>
-          <h3 className="mt-0.5 line-clamp-2 text-sm font-bold text-slate-900 sm:mt-1 sm:text-base lg:text-lg">
+          <h3 className="mt-0.5 line-clamp-1 text-xs font-bold text-slate-900 sm:text-sm lg:text-base">
             {g?.nama_guru}
           </h3>
           {g?.mengajar && (
-            <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500 sm:mt-1 sm:text-xs lg:text-sm">
+            <p className="mt-0.5 line-clamp-1 text-[10px] text-slate-500 sm:text-xs">
               {g.mengajar}
             </p>
           )}
@@ -129,36 +147,23 @@ function KepalaSekolahCard({ g }) {
 
 function AparatCard({ g }) {
   return (
-    <div className="card group flex h-full w-[calc((100%-1rem)/3)] shrink-0 snap-start select-none flex-col overflow-hidden bg-white transition hover:-translate-y-1 hover:shadow-lift sm:w-[calc((100%-2rem)/3)]">
-      <div className="aspect-[3/4] w-full shrink-0 overflow-hidden bg-slate-100 sm:aspect-[4/5] lg:h-64 lg:aspect-auto">
-        {g?.foto_url ? (
-          <img
-            src={g.foto_url}
-            alt={g?.nama_guru || "Aparat Sekolah"}
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-            <Avatar
-              src={null}
-              name={g?.nama_guru}
-              size="h-12 w-12 text-sm sm:h-20 sm:w-20 sm:text-xl lg:h-24 lg:w-24 lg:text-2xl"
-            />
-          </div>
-        )}
+    <div className="card group flex h-full w-[calc((100%-1rem)/3)] shrink-0 snap-start select-none flex-col overflow-hidden bg-white transition hover:-translate-y-1 hover:shadow-lift sm:w-[calc((100%-1.5rem)/3)]">
+      <div className="aspect-[3/4] w-full shrink-0 overflow-hidden bg-slate-100">
+        <AparatFoto
+          src={g?.foto_url}
+          name={g?.nama_guru}
+          avatarSize="h-12 w-12 text-sm sm:h-16 sm:w-16 sm:text-lg"
+        />
       </div>
-      <div className="flex flex-1 flex-col justify-center p-2.5 sm:p-4 lg:p-5">
+      <div className="flex flex-1 flex-col justify-center p-2 sm:p-3">
         <p className="line-clamp-1 text-[10px] font-medium text-blue-600 sm:text-xs">
           {g?.jabatan}
         </p>
-        <h3 className="mt-0.5 line-clamp-1 text-xs font-bold text-slate-900 sm:mt-1 sm:text-base lg:text-lg">
+        <h3 className="mt-0.5 line-clamp-1 text-xs font-bold text-slate-900 sm:text-sm">
           {g?.nama_guru}
         </h3>
         {g?.mengajar && (
-          <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-500 sm:mt-1.5 sm:text-xs lg:text-sm">
+          <p className="mt-0.5 line-clamp-1 text-[10px] text-slate-500 sm:text-xs">
             {g.mengajar}
           </p>
         )}
@@ -212,7 +217,7 @@ function AparatInfiniteTrack({ guruList }) {
       const el = trackRef.current;
       if (!el || isDraggingRef.current || isPausedRef.current) return;
       const firstCard = el.firstElementChild;
-      const gap = window.innerWidth >= 640 ? 16 : 8;
+      const gap = window.innerWidth >= 640 ? 12 : 8;
       const step = firstCard
         ? firstCard.getBoundingClientRect().width + gap
         : 140;
@@ -288,7 +293,7 @@ function AparatInfiniteTrack({ guruList }) {
           isPausedRef.current = false;
         }, 1800);
       }}
-      className={`flex w-full max-w-full touch-pan-x touch-pan-y gap-2 overflow-x-auto pb-2 sm:gap-4 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+      className={`flex w-full max-w-full touch-pan-x touch-pan-y gap-2 overflow-x-auto pb-1 sm:gap-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
         dragging ? "cursor-grabbing" : "cursor-grab snap-x snap-mandatory"
       }`}
     >
@@ -412,7 +417,7 @@ export default function Home({ initial = null, initialProfil = null }) {
     return { kepalaSekolah: kepsek, guruScrollList: lainnya };
   }, [guruList, id?.namakp_sekolah]);
 
-  const artikelList = (data?.artikel || []).slice(0, 4);
+  const artikelList = (data?.artikel || []).slice(0, 6);
 
   if (error && !data)
     return (
@@ -489,36 +494,67 @@ export default function Home({ initial = null, initialProfil = null }) {
         </div>
       </section>
 
-      {/* ===== 2. APARAT SEKOLAH (KEPALA SEKOLAH TETAP DI ATAS, GURU BERGERAK & SCROLL DI BAWAH) ===== */}
-      <section aria-labelledby="judul-aparat">
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <h2
-            id="judul-aparat"
-            className="text-xl font-bold text-slate-900 sm:text-2xl"
-          >
-            Aparat Sekolah
-          </h2>
+      {/* ===== 2. ARTIKEL TERBARU (KIRI) & APARAT SEKOLAH (KANAN) ===== */}
+      <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 lg:col-span-6">
+          <div className="mb-5 flex items-center justify-between gap-2">
+            <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
+              Artikel Terbaru
+            </h2>
+            <Link
+              href="/artikel"
+              className="text-sm font-semibold text-blue-600 hover:underline"
+            >
+              Semua →
+            </Link>
+          </div>
+
+          {!data ? (
+            <Skeleton className="h-80 rounded-2xl" />
+          ) : artikelList.length === 0 ? (
+            <Card className="p-8 text-center text-sm text-slate-500">
+              Belum ada artikel.
+            </Card>
+          ) : (
+            <div className="flex max-h-[420px] touch-pan-y overscroll-contain flex-col gap-3 overflow-y-auto pr-1.5 sm:max-h-[480px] [-webkit-overflow-scrolling:touch]">
+              {artikelList.map((a, i) => (
+                <ArtikelCard
+                  key={getArticleId(a) ?? i}
+                  a={a}
+                  onSelect={setSelectedArtikel}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
-        {!data ? (
-          <div className="space-y-5">
-            <div className="flex justify-center">
-              <Skeleton className="h-56 w-52 rounded-2xl sm:h-72 sm:w-64" />
+        <div className="min-w-0 lg:col-span-6">
+          <div className="mb-5 flex items-center justify-between gap-2">
+            <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
+              Aparat Sekolah
+            </h2>
+          </div>
+
+          {!data ? (
+            <div className="space-y-4">
+              <div className="flex justify-center">
+                <Skeleton className="h-44 w-36 rounded-2xl sm:h-52 sm:w-44" />
+              </div>
+              <Skeleton className="h-44 w-full rounded-2xl sm:h-52" />
             </div>
-            <Skeleton className="h-52 w-full rounded-2xl sm:h-64" />
-          </div>
-        ) : guruList.length === 0 ? (
-          <Card className="p-8 text-center text-sm text-slate-500">
-            Belum ada data aparat sekolah.
-          </Card>
-        ) : (
-          <div className="space-y-5 sm:space-y-7">
-            {kepalaSekolah && <KepalaSekolahCard g={kepalaSekolah} />}
-            {guruScrollList.length > 0 && (
-              <AparatInfiniteTrack guruList={guruScrollList} />
-            )}
-          </div>
-        )}
+          ) : guruList.length === 0 ? (
+            <Card className="p-8 text-center text-sm text-slate-500">
+              Belum ada data aparat sekolah.
+            </Card>
+          ) : (
+            <div className="space-y-4 sm:space-y-5">
+              {kepalaSekolah && <KepalaSekolahCard g={kepalaSekolah} />}
+              {guruScrollList.length > 0 && (
+                <AparatInfiniteTrack guruList={guruScrollList} />
+              )}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* ===== 3. STATISTIK ===== */}
@@ -548,39 +584,6 @@ export default function Home({ initial = null, initialProfil = null }) {
       <PengumumanList title="Pengumuman Sekolah" limit={3} />
 
       <PrestasiBeranda prestasi={profil.data?.prestasi} />
-
-      {/* ===== ARTIKEL TERBARU ===== */}
-      <section>
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
-            Artikel Terbaru
-          </h2>
-          <Link
-            href="/artikel"
-            className="text-sm font-semibold text-blue-600 hover:underline"
-          >
-            Semua →
-          </Link>
-        </div>
-
-        {!data ? (
-          <Skeleton className="h-56 rounded-2xl" />
-        ) : artikelList.length === 0 ? (
-          <Card className="p-8 text-center text-sm text-slate-500">
-            Belum ada artikel.
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {artikelList.map((a, i) => (
-              <ArtikelCard
-                key={getArticleId(a) ?? i}
-                a={a}
-                onSelect={setSelectedArtikel}
-              />
-            ))}
-          </div>
-        )}
-      </section>
 
       {/* ===== CHART ===== */}
       {chart.length > 0 && (

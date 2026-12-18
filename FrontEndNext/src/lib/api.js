@@ -162,3 +162,26 @@ export const getCatatanWali = (kelas_id) => get("/catatan-wali", { query: { kela
 export const simpanCatatanWali = (data) => post("/catatan-wali", data)
 export const getJadwalSaya = () => get("/jadwal-saya", { ttl: 60000 })
 
+// ===== Alias & fitur ekspor, rapor, serta catatan siswa =====
+export const saveAbsensi = simpanAbsensi
+export const statusPpdb = cekStatusPpdb
+export const getCatatan = (id_siswa) => get("/catatan", { query: { id_siswa }, ttl: 0, force: true })
+export const addCatatan = (data) => post("/catatan", data)
+export const deleteCatatan = (id) => del(`/catatan/${id}`)
+export const getRaporKelas = (kelas_id) => get("/rapor", { query: { kelas_id }, ttl: 0, force: true })
+export const saveCatatanRapor = (data) => put("/rapor/catatan", data)
+
+export async function unduhEkspor(jenis, query) {
+  const qs = query ? new URLSearchParams(Object.entries(query).filter(([, v]) => v != null && v !== "")).toString() : ""
+  const { blob, nama } = await ambilBlob(`/ekspor/${jenis}${qs ? `?${qs}` : ""}`)
+  const filename = nama || `ekspor_${jenis}.csv`
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return filename
+}

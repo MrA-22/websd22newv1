@@ -29,6 +29,15 @@ async function dispatch(req, context) {
   }
 
   const res = await handleMockRequest(req.method, slug, { query, body, formData, authHeader })
+  if (res.raw !== undefined) {
+    return new NextResponse(res.raw, {
+      status: res.status,
+      headers: {
+        "Content-Type": res.contentType || "application/octet-stream",
+        ...(res.filename ? { "Content-Disposition": `attachment; filename="${res.filename}"` } : {}),
+      },
+    })
+  }
   return NextResponse.json(res.data, { status: res.status })
 }
 
