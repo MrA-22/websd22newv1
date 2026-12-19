@@ -23,7 +23,6 @@ type Config struct {
 	TokenTTLHour int
 	FonnteToken  string // token perangkat Fonnte; kosong = WhatsApp otomatis nonaktif
 	FrontendURL  string // alamat website (untuk tautan di pesan WhatsApp)
-	HostKey      string // kunci rahasia server Host/Developer untuk memantau & mengelola langganan
 }
 
 func env(key, def string) string {
@@ -45,7 +44,6 @@ func loadConfig() Config {
 	}
 
 	c.FonnteToken = env("FONNTE_TOKEN", "")
-	c.HostKey = env("HOST_MONITOR_KEY", "")
 	c.Secret = []byte(env("API_TOKEN_SECRET", env("APP_KEY", "")))
 	c.TokenTTLHour, _ = strconv.Atoi(env("TOKEN_TTL_HOURS", "12"))
 	if c.TokenTTLHour <= 0 {

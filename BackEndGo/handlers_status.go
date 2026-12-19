@@ -303,20 +303,6 @@ func (a *App) statusSistem(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// --- langganan ---
-	var langInfo any
-	if l, err := a.bacaLangganan(ctx); err == nil {
-		langInfo = l
-		switch l.StatusEfektif {
-		case "terkunci":
-			tambah("bahaya", "Masa aktif langganan sekolah telah berakhir atau dikunci pengelola.")
-		case "masa_tenggang":
-			tambah("bahaya", fmt.Sprintf("Langganan sekolah masuk masa tenggang (tersisa %d hari sebelum terkunci).", l.SisaTenggangHari))
-		case "segera_berakhir":
-			tambah("peringatan", fmt.Sprintf("Masa aktif langganan sekolah berakhir dalam %d hari (%s).", l.SisaHari, l.TanggalBerakhir))
-		}
-	}
-
 	status := "baik"
 	for _, p := range warn {
 		if p.Tingkat == "bahaya" {
@@ -331,7 +317,7 @@ func (a *App) statusSistem(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, M{"waktu": time.Now().Format(time.RFC3339), "status": status, "peringatan": warn,
 		"server": server, "database": db, "keamanan": keamanan, "whatsapp": wa,
-		"galat": M{"jumlah_24j": jml24, "terakhir": terakhir}, "cadangan": cad, "langganan": langInfo})
+		"galat": M{"jumlah_24j": jml24, "terakhir": terakhir}, "cadangan": cad})
 }
 
 // GET /api/status/ringkas — admin: hanya tingkat keseluruhan (dipakai banner dashboard); tanpa memanggil Fonnte.
@@ -351,12 +337,6 @@ func (a *App) statusRingkas(w http.ResponseWriter, r *http.Request) {
 	}
 	if hari, tgl, err := a.pengingatCadangan(ctx); err == nil && hari > 0 && (tgl == nil || int(time.Since(*tgl).Hours()/24) >= hari) {
 		n++
-	}
-	if l, err := a.bacaLangganan(ctx); err == nil && l.PengingatAktif {
-		n++
-		if l.Terkunci || l.StatusEfektif == "masa_tenggang" {
-			bahaya = true
-		}
 	}
 	if n > 0 {
 		hasil["status"] = "peringatan"

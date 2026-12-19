@@ -5,7 +5,6 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/md5"
-	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"log"
@@ -57,30 +56,8 @@ func (a *App) auth(roles ...string) func(http.HandlerFunc) http.HandlerFunc {
 				fail(w, http.StatusForbidden, "Anda tidak memiliki akses.")
 				return
 			}
-			if (c.Role == "admin" || c.Role == "guru") && r.Method != http.MethodGet && r.Method != http.MethodHead && r.URL.Path != "/api/langganan/pengingat" {
-				if a.langgananTerkunci(r.Context()) {
-					fail(w, http.StatusPaymentRequired, "Masa aktif langganan sekolah telah berakhir. Hubungi pengelola untuk perpanjangan.")
-					return
-				}
-			}
 			next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, c)))
 		}
-	}
-}
-
-// hostAuth memverifikasi permintaan dari server/aplikasi Host/Developer menggunakan header X-Host-Key.
-func (a *App) hostAuth(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if a.cfg.HostKey == "" {
-			fail(w, http.StatusServiceUnavailable, "HOST_MONITOR_KEY belum dikonfigurasi di server sekolah.")
-			return
-		}
-		key := strings.TrimSpace(r.Header.Get("X-Host-Key"))
-		if key == "" || subtle.ConstantTimeCompare([]byte(key), []byte(a.cfg.HostKey)) != 1 {
-			fail(w, http.StatusUnauthorized, "Kunci Host tidak valid.")
-			return
-		}
-		next(w, r)
 	}
 }
 
@@ -113,7 +90,7 @@ func (a *App) cors(next http.Handler) http.Handler {
 				}
 				w.Header().Add("Vary", "Origin")
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, X-Host-Key")
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept")
 				w.Header().Set("Access-Control-Expose-Headers", "ETag, Content-Disposition")
 				w.Header().Set("Access-Control-Max-Age", "86400") // preflight di-cache 24 jam
 			}

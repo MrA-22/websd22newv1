@@ -7,15 +7,14 @@ import { usePathname } from "next/navigation"
 import { AnimatePresence, motion } from "framer-motion"
 import clsx from "clsx"
 import {
-  HiOutlineCalendar, HiOutlineChartBar, HiOutlineChevronDown, HiOutlineClock, HiOutlineExclamation, HiOutlineHome, HiOutlineLockClosed, HiOutlineLogout,
+  HiOutlineCalendar, HiOutlineChartBar, HiOutlineChevronDown, HiOutlineHome, HiOutlineLogout,
   HiOutlineMenu, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineUserGroup, HiOutlineUsers, HiOutlineX,
   HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone, HiOutlineTrendingUp, HiOutlineShieldCheck,
   HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineClipboardList, HiOutlineChatAlt2, HiOutlineAnnotation, HiOutlineChip, HiOutlineDatabase,
   HiOutlineDocumentDownload, HiOutlineDocumentText, HiOutlineSparkles, HiOutlineUpload,
 } from "react-icons/hi"
 import { useAuth } from "../../lib/auth"
-import { getIdentitas, getIzinList, getJumlahNotifikasi, getLangganan } from "../../lib/api"
-import { tanggal } from "../../lib/format"
+import { getIdentitas, getIzinList, getJumlahNotifikasi } from "../../lib/api"
 import { useQuery, useScrollLock, useEscape } from "../../lib/hooks"
 import { Avatar, Skeleton } from "../ui"
 
@@ -84,7 +83,6 @@ const MENUS = {
         { to: "/notifikasi", label: "Notifikasi", icon: HiOutlineBell, match: ["/notifikasi"], badge: true },
         { to: "/logaktivitas", label: "Log Aktivitas", icon: HiOutlineShieldCheck, match: ["/logaktivitas"] },
         { to: "/statuspanel", label: "Status Sistem", icon: HiOutlineChip, match: ["/statuspanel"] },
-        { to: "/langganan", label: "Masa Aktif Langganan", icon: HiOutlineClock, match: ["/langganan"], subBadge: true },
         { to: "/cadangan", label: "Cadangan Data", icon: HiOutlineDatabase, match: ["/cadangan"] },
       ],
     },
@@ -112,7 +110,7 @@ const MENUS = {
   ],
 }
 
-function SidebarContent({ onNavigate, notif = 0, izinCount = 0, langganan = null, currentTab = "" }) {
+function SidebarContent({ onNavigate, notif = 0, izinCount = 0, currentTab = "" }) {
   const { role, user, logout } = useAuth()
   const pathname = usePathname()
   const { data: identitas, loading } = useQuery("/identitas", getIdentitas, { persist: true })
@@ -183,7 +181,6 @@ function SidebarContent({ onNavigate, notif = 0, izinCount = 0, langganan = null
           const isOpen = !!openGroups[group.id]
           const groupNotif = group.items.some((i) => i.badge) ? notif : 0
           const groupIzin = group.items.some((i) => i.izinBadge) ? izinCount : 0
-          const groupSubWarn = group.items.some((i) => i.subBadge) && langganan?.pengingat_aktif
           const panelId = `submenu-${group.id}`
 
           return (
@@ -211,15 +208,6 @@ function SidebarContent({ onNavigate, notif = 0, izinCount = 0, langganan = null
                   <span className="min-w-[1.25rem] rounded-full bg-red-500 px-1.5 text-center text-[11px] font-bold leading-5 text-white">
                     {groupNotif > 99 ? "99+" : groupNotif}
                   </span>
-                )}
-                {!isOpen && groupSubWarn && (
-                  <span
-                    className={clsx(
-                      "h-2.5 w-2.5 shrink-0 rounded-full",
-                      langganan?.terkunci || langganan?.status_efektif === "masa_tenggang" ? "bg-red-500" : "bg-amber-500"
-                    )}
-                    title="Pengingat masa aktif langganan"
-                  />
                 )}
                 <HiOutlineChevronDown
                   className={clsx(
@@ -282,20 +270,6 @@ function SidebarContent({ onNavigate, notif = 0, izinCount = 0, langganan = null
                                 {izinCount > 99 ? "99+" : izinCount}
                               </span>
                             )}
-                            {item.subBadge && langganan?.pengingat_aktif && (
-                              <span
-                                className={clsx(
-                                  "rounded-full px-1.5 text-[10px] font-bold leading-5",
-                                  active
-                                    ? "bg-white text-blue-700"
-                                    : langganan?.terkunci || langganan?.status_efektif === "masa_tenggang"
-                                      ? "bg-red-500 text-white"
-                                      : "bg-amber-500 text-white"
-                                )}
-                              >
-                                {langganan.terkunci ? "Habis" : langganan.sisa_hari >= 0 ? `H-${langganan.sisa_hari}` : "Tenggang"}
-                              </span>
-                            )}
                           </Link>
                         </li>
                       )
@@ -334,8 +308,6 @@ export default function AdminLayout({ children }) {
   const [open, setOpen] = useState(false)
   const [notif, setNotif] = useState(0)
   const [izinCount, setIzinCount] = useState(0)
-  const [langganan, setLangganan] = useState(null)
-  const [checkingSub, setCheckingSub] = useState(false)
   const [currentTab, setCurrentTab] = useState("")
   const burgerRef = useRef(null)
   const closeRef = useRef(null)
@@ -361,35 +333,18 @@ export default function AdminLayout({ children }) {
       getIzinList({ status: "menunggu" })
         .then((r) => alive && setIzinCount(Array.isArray(r) ? r.length : 0))
         .catch(() => {})
-      getLangganan()
-        .then((r) => alive && setLangganan(r?.data || null))
-        .catch(() => {})
     }
     load()
     const timer = setInterval(load, 20000)
     window.addEventListener("notif:refresh", load)
     window.addEventListener("izin:refresh", load)
-    window.addEventListener("langganan:refresh", load)
     return () => {
       alive = false
       clearInterval(timer)
       window.removeEventListener("notif:refresh", load)
       window.removeEventListener("izin:refresh", load)
-      window.removeEventListener("langganan:refresh", load)
     }
   }, [role, pathname])
-
-  const cekUlangLangganan = async () => {
-    setCheckingSub(true)
-    try {
-      const r = await getLangganan()
-      setLangganan(r?.data || null)
-    } catch {
-      /* abaikan */
-    } finally {
-      setCheckingSub(false)
-    }
-  }
 
   useScrollLock(open)
   useEscape(() => setOpen(false), open)
@@ -407,17 +362,13 @@ export default function AdminLayout({ children }) {
     return () => mq.removeEventListener("change", onChange)
   }, [])
 
-  const kontakDigits = String(langganan?.kontak_host || "").replace(/[^0-9]/g, "")
-  const waHost = kontakDigits ? `https://wa.me/${kontakDigits.startsWith("0") ? `62${kontakDigits.slice(1)}` : kontakDigits}` : ""
-  const lockedView = Boolean(langganan?.terkunci && pathname !== "/langganan")
-
   return (
     <div className="min-h-dvh bg-slate-50">
       <a href="#konten" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-lift">
         Lewati ke konten
       </a>
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-slate-200 bg-white lg:block">
-        <SidebarContent notif={notif} izinCount={izinCount} langganan={langganan} currentTab={currentTab} />
+        <SidebarContent notif={notif} izinCount={izinCount} currentTab={currentTab} />
       </aside>
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
         <div className="flex h-14 items-center gap-3 px-4">
@@ -430,7 +381,7 @@ export default function AdminLayout({ children }) {
             className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 active:scale-95"
           >
             <HiOutlineMenu className="h-6 w-6" />
-            {(notif > 0 || izinCount > 0 || langganan?.pengingat_aktif) && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+            {(notif > 0 || izinCount > 0) && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
           </button>
           <div className="flex min-w-0 items-center gap-2">
             <img src="/tutwuri.png" alt="" className="h-7 w-7 object-contain" />
@@ -453,7 +404,7 @@ export default function AdminLayout({ children }) {
                 className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100">
                 <HiOutlineX className="h-6 w-6" />
               </button>
-              <SidebarContent notif={notif} izinCount={izinCount} langganan={langganan} currentTab={currentTab} onNavigate={() => setOpen(false)} />
+              <SidebarContent notif={notif} izinCount={izinCount} currentTab={currentTab} onNavigate={() => setOpen(false)} />
             </motion.aside>
           </div>
         )}
@@ -461,85 +412,7 @@ export default function AdminLayout({ children }) {
 
       <main id="konten" className="lg:pl-64">
         <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
-          {langganan?.pengingat_aktif && !langganan?.terkunci && (
-            <div
-              role="status"
-              className={clsx(
-                "mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
-                langganan.status_efektif === "masa_tenggang"
-                  ? "border-red-200 bg-red-50 text-red-900"
-                  : "border-amber-200 bg-amber-50 text-amber-900"
-              )}
-            >
-              <div className="flex items-start gap-2.5">
-                <HiOutlineExclamation className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>
-                  {langganan.status_efektif === "masa_tenggang" ? (
-                    <>
-                      <b>Masa aktif langganan telah lewat</b> ({tanggal(langganan.tanggal_berakhir)}). Tersisa{" "}
-                      <b>{langganan.sisa_tenggang_hari} hari</b> masa tenggang sebelum akses dikunci.
-                    </>
-                  ) : (
-                    <>
-                      <b>Pengingat perpanjangan:</b> Masa aktif langganan sekolah berakhir dalam{" "}
-                      <b>{langganan.sisa_hari} hari</b> ({tanggal(langganan.tanggal_berakhir)}).
-                    </>
-                  )}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {role === "admin" && (
-                  <Link href="/langganan" className="rounded-lg bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-xs ring-1 ring-slate-200 hover:bg-white">
-                    Detail Langganan
-                  </Link>
-                )}
-                {waHost && (
-                  <a href={waHost} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
-                    Hubungi Pengelola
-                  </a>
-                )}
-              </div>
-            </div>
-          )}
-
-          {lockedView ? (
-            <div className="mx-auto max-w-xl py-10">
-              <div className="card p-6 text-center sm:p-8">
-                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-600">
-                  <HiOutlineLockClosed className="h-7 w-7" />
-                </span>
-                <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-                  Masa Aktif Langganan Berakhir
-                </h1>
-                <p className="mt-2 text-sm text-slate-600">
-                  Akses panel {role === "admin" ? "admin" : "guru"} sementara dikunci karena masa aktif berakhir pada{" "}
-                  <b>{tanggal(langganan.tanggal_berakhir)}</b>. Data sekolah tetap aman tersimpan.
-                </p>
-                <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-4 text-left text-xs text-slate-600">
-                  <p>Kode Lisensi: <b className="text-slate-900">{langganan.kode_lisensi}</b></p>
-                  <p className="mt-1">Paket: <b className="text-slate-900">{langganan.paket}</b></p>
-                  {langganan.kontak_host && <p className="mt-1">Kontak Pengelola: <b className="text-slate-900">{langganan.kontak_host}</b></p>}
-                </div>
-                <div className="mt-6 flex flex-wrap justify-center gap-2">
-                  {waHost && (
-                    <a href={waHost} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                      Perpanjang via WhatsApp
-                    </a>
-                  )}
-                  {role === "admin" && (
-                    <Link href="/langganan" className="btn btn-secondary btn-sm">
-                      Lihat Rincian Lisensi
-                    </Link>
-                  )}
-                  <button type="button" onClick={cekUlangLangganan} disabled={checkingSub} className="btn btn-secondary btn-sm">
-                    {checkingSub ? "Memeriksa..." : "Cek Status Ulang"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            children
-          )}
+          {children}
         </div>
       </main>
     </div>

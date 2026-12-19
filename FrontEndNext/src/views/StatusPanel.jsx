@@ -120,13 +120,6 @@ export default function StatusPanel() {
               <Baris label="Memori terpakai">{d.server.memori_mb} MB · {d.server.goroutine} proses</Baris>
               <Baris label="Versi Go · zona waktu">{d.server.go} · {d.server.zona}</Baris>
               <Baris label="Cadangan data">{d.cadangan?.hari_lalu == null ? <span className="text-amber-600">Belum pernah</span> : `${d.cadangan.hari_lalu} hari lalu`}</Baris>
-              {d.langganan && (
-                <Baris label="Masa aktif langganan">
-                  <span className={d.langganan.pengingat_aktif ? "text-amber-600" : "text-emerald-700"}>
-                    {d.langganan.sisa_hari >= 0 ? `${d.langganan.sisa_hari} hari lagi` : "Kadaluarsa"} ({tanggal(d.langganan.tanggal_berakhir)})
-                  </span>
-                </Baris>
-              )}
             </Bagian>
           </div>
 

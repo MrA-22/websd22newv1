@@ -565,30 +565,6 @@ function createInitialState() {
     kenaikanRiwayat: [],
     wa: { aktif: false, otomatis: false, absensi: false, terhubung: false },
     cadangan: { terakhir_unduh: new Date().toISOString(), pengingat_hari: 7 },
-    langganan: {
-      kode_lisensi: "SCH-SMANR1-2026",
-      paket: "Tahunan",
-      status: "aktif",
-      tanggal_mulai: isoDay(-345),
-      tanggal_berakhir: isoDay(20),
-      masa_tenggang_hari: 7,
-      pengingat_hari: 30,
-      kontak_host: "081344195326",
-      catatan: "Langganan tahunan aktif — pengingat H-30 otomatis",
-      diperbarui: new Date().toISOString(),
-    },
-    riwayatLangganan: [
-      {
-        id: 1,
-        aksi: "aktivasi",
-        paket: "Tahunan",
-        berakhir_sebelum: "",
-        berakhir_sesudah: isoDay(20),
-        catatan: "Aktivasi lisensi tahunan sekolah",
-        oleh: "Host / Developer",
-        waktu: new Date(Date.now() - 345 * 86400 * 1000).toISOString(),
-      },
-    ],
     nextId: 500,
   }
 }
@@ -653,61 +629,7 @@ function getBerandaData(db) {
   }
 }
 
-const HOST_KEY = process.env.HOST_MONITOR_KEY || "dev-host-key-sd22"
-
-function computeLangganan(l) {
-  const todayStr = new Date().toISOString().slice(0, 10)
-  const todayMs = Date.parse(`${todayStr}T00:00:00Z`)
-  const endMs = Date.parse(`${String(l.tanggal_berakhir).slice(0, 10)}T00:00:00Z`)
-  const sisaHari = Number.isFinite(endMs) ? Math.round((endMs - todayMs) / 86400000) : 0
-  const lewatHari = sisaHari < 0 ? -sisaHari : 0
-  const tenggang = Math.max(0, Number(l.masa_tenggang_hari ?? 7))
-  const sisaTenggang = Math.max(0, tenggang - lewatHari)
-  const pengingatHari = Math.max(1, Number(l.pengingat_hari ?? 30))
-
-  let statusEfektif = "aktif"
-  let pengingatAktif = false
-  let terkunci = false
-  const manual = String(l.status || "aktif").toLowerCase()
-  if (manual === "terkunci" || manual === "nonaktif") {
-    statusEfektif = "terkunci"
-    terkunci = true
-    pengingatAktif = true
-  } else if (sisaHari < 0) {
-    if (lewatHari <= tenggang) {
-      statusEfektif = "masa_tenggang"
-      pengingatAktif = true
-    } else {
-      statusEfektif = "terkunci"
-      terkunci = true
-      pengingatAktif = true
-    }
-  } else if (sisaHari <= pengingatHari) {
-    statusEfektif = "segera_berakhir"
-    pengingatAktif = true
-  }
-
-  return {
-    kode_lisensi: l.kode_lisensi,
-    paket: l.paket,
-    status_manual: manual,
-    status_efektif: statusEfektif,
-    tanggal_mulai: String(l.tanggal_mulai).slice(0, 10),
-    tanggal_berakhir: String(l.tanggal_berakhir).slice(0, 10),
-    sisa_hari: sisaHari,
-    lewat_hari: lewatHari,
-    masa_tenggang_hari: tenggang,
-    sisa_tenggang_hari: sisaTenggang,
-    pengingat_hari: pengingatHari,
-    pengingat_aktif: pengingatAktif,
-    terkunci,
-    kontak_host: l.kontak_host || "",
-    catatan: l.catatan || "",
-    diperbarui: l.diperbarui,
-  }
-}
-
-export async function handleMockRequest(method, rawPath, { query = {}, body = null, formData = null, authHeader = "", hostKey = "" } = {}) {
+export async function handleMockRequest(method, rawPath, { query = {}, body = null, formData = null, authHeader = "" } = {}) {
   const db = getDb()
   const path = "/" + String(rawPath || "").replace(/^\/+|\/+$/g, "")
   const user = parseToken(authHeader)
@@ -1044,162 +966,10 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
   if (method === "GET" && path === "/kenaikan-kelas/riwayat") return { status: 200, data: db.kenaikanRiwayat }
   if (method === "GET" && path === "/wa/status") return { status: 200, data: db.wa }
   if (method === "GET" && path === "/cadangan/status") return { status: 200, data: db.cadangan }
-  if (method === "GET" && path === "/langganan") {
-    return {
-      status: 200,
-      data: {
-        status: "success",
-        data: computeLangganan(db.langganan),
-        riwayat: db.riwayatLangganan || [],
-      },
-    }
-  }
-  if (method === "PUT" && path === "/langganan/pengingat") {
-    const hari = Number(body?.pengingat_hari)
-    if (!Number.isFinite(hari) || hari < 1 || hari > 180) {
-      return { status: 422, data: { message: "Pengingat harus antara 1 sampai 180 hari." } }
-    }
-    db.langganan.pengingat_hari = Math.round(hari)
-    db.langganan.diperbarui = new Date().toISOString()
-    return { status: 200, data: { message: "Pengaturan pengingat langganan disimpan", data: computeLangganan(db.langganan) } }
-  }
-
-  // ===== HOST / DEVELOPER MONITOR ENDPOINTS (X-Host-Key) =====
-  if (path.startsWith("/host/")) {
-    if (!hostKey || hostKey !== HOST_KEY) {
-      return { status: 401, data: { message: "Kunci Host tidak valid." } }
-    }
-    if (method === "GET" && path === "/host/ringkasan") {
-      return {
-        status: 200,
-        data: {
-          status: "success",
-          sekolah: {
-            nama_sekolah: db.identitas.nama_sekolah,
-            email: db.identitas.email,
-            noponsel: db.identitas.noponsel,
-            tahun_ajaran: db.identitas.tahun_ajaran,
-            semester: db.identitas.semester,
-          },
-          statistik: {
-            siswa: db.siswa.length,
-            guru: db.guru.length,
-            kelas: db.kelas.length,
-            mapel: db.mapel.length,
-          },
-          sistem: {
-            database_ok: true,
-            uptime_detik: Math.floor(process.uptime?.() || 3600),
-            error_24j: 0,
-            zona: "Asia/Makassar",
-          },
-          langganan: computeLangganan(db.langganan),
-          riwayat: db.riwayatLangganan || [],
-        },
-      }
-    }
-    if (method === "PUT" && path === "/host/langganan") {
-      const sebelum = computeLangganan(db.langganan)
-      if (body?.kode_lisensi) db.langganan.kode_lisensi = String(body.kode_lisensi).trim()
-      if (body?.paket) db.langganan.paket = String(body.paket).trim()
-      if (body?.status) {
-        const st = String(body.status).toLowerCase().trim()
-        if (!["aktif", "terkunci", "nonaktif"].includes(st)) {
-          return { status: 422, data: { message: "Status harus aktif, terkunci, atau nonaktif." } }
-        }
-        db.langganan.status = st
-      }
-      if (body?.tanggal_mulai) db.langganan.tanggal_mulai = String(body.tanggal_mulai).slice(0, 10)
-      if (body?.tanggal_berakhir) db.langganan.tanggal_berakhir = String(body.tanggal_berakhir).slice(0, 10)
-      if (body?.masa_tenggang_hari != null) db.langganan.masa_tenggang_hari = Math.max(0, Math.min(90, Number(body.masa_tenggang_hari)))
-      if (body?.pengingat_hari != null) db.langganan.pengingat_hari = Math.max(1, Math.min(180, Number(body.pengingat_hari)))
-      if (body?.kontak_host != null) db.langganan.kontak_host = String(body.kontak_host).trim()
-      if (body?.catatan != null) db.langganan.catatan = String(body.catatan).trim()
-      db.langganan.diperbarui = new Date().toISOString()
-
-      const aksi = body?.status && body.status !== sebelum.status_manual ? (body.status === "aktif" ? "buka_kunci" : "kunci_akses") : "ubah_pengaturan"
-      db.riwayatLangganan.unshift({
-        id: nextId(),
-        aksi,
-        paket: db.langganan.paket,
-        berakhir_sebelum: sebelum.tanggal_berakhir,
-        berakhir_sesudah: db.langganan.tanggal_berakhir,
-        catatan: db.langganan.catatan,
-        oleh: body?.oleh || "Host / Developer",
-        waktu: new Date().toISOString(),
-      })
-      return { status: 200, data: { message: "Status langganan berhasil diperbarui", data: computeLangganan(db.langganan) } }
-    }
-    if (method === "POST" && path === "/host/langganan/perpanjang") {
-      const sebelum = computeLangganan(db.langganan)
-      const todayStr = new Date().toISOString().slice(0, 10)
-      const baseStr = sebelum.tanggal_berakhir > todayStr ? sebelum.tanggal_berakhir : todayStr
-      const base = new Date(`${baseStr}T00:00:00Z`)
-      if (body?.tanggal_berakhir) {
-        db.langganan.tanggal_berakhir = String(body.tanggal_berakhir).slice(0, 10)
-      } else if (Number(body?.hari) > 0) {
-        base.setUTCDate(base.getUTCDate() + Number(body.hari))
-        db.langganan.tanggal_berakhir = base.toISOString().slice(0, 10)
-      } else {
-        const bulan = Number(body?.bulan) > 0 ? Number(body.bulan) : 12
-        base.setUTCMonth(base.getUTCMonth() + bulan)
-        db.langganan.tanggal_berakhir = base.toISOString().slice(0, 10)
-      }
-      if (body?.paket) db.langganan.paket = String(body.paket).trim()
-      db.langganan.status = "aktif"
-      db.langganan.catatan = String(body?.catatan || `Perpanjangan langganan hingga ${db.langganan.tanggal_berakhir}`).trim()
-      db.langganan.diperbarui = new Date().toISOString()
-      db.riwayatLangganan.unshift({
-        id: nextId(),
-        aksi: "perpanjang",
-        paket: db.langganan.paket,
-        berakhir_sebelum: sebelum.tanggal_berakhir,
-        berakhir_sesudah: db.langganan.tanggal_berakhir,
-        catatan: db.langganan.catatan,
-        oleh: body?.oleh || "Host / Developer",
-        waktu: new Date().toISOString(),
-      })
-      return { status: 200, data: { message: "Masa aktif langganan berhasil diperpanjang", data: computeLangganan(db.langganan) } }
-    }
-    return { status: 404, data: { message: "Endpoint host tidak ditemukan" } }
-  }
-
-  if (method === "GET" && path === "/status") {
-    const lang = computeLangganan(db.langganan)
-    const peringatan = []
-    if (lang.status_efektif === "terkunci") peringatan.push({ tingkat: "bahaya", pesan: "Masa aktif langganan sekolah telah berakhir atau dikunci pengelola." })
-    else if (lang.status_efektif === "masa_tenggang") peringatan.push({ tingkat: "bahaya", pesan: `Langganan masuk masa tenggang (tersisa ${lang.sisa_tenggang_hari} hari).` })
-    else if (lang.status_efektif === "segera_berakhir") peringatan.push({ tingkat: "peringatan", pesan: `Masa aktif langganan berakhir dalam ${lang.sisa_hari} hari (${lang.tanggal_berakhir}).` })
-    const statusSistem = peringatan.some((p) => p.tingkat === "bahaya") ? "bahaya" : peringatan.length ? "peringatan" : "baik"
-    return {
-      status: 200,
-      data: {
-        waktu: new Date().toISOString(),
-        status: statusSistem,
-        peringatan,
-        server: { uptime_detik: Math.floor(process.uptime?.() || 3600), go: "Preview Node", goroutine: 12, memori_mb: 48.2, zona: "Asia/Makassar" },
-        database: { ok: true, latensi_ms: 4, ukuran_mb: 12.4, tabel_terbesar: [{ nama: "siswa", mb: 0.4 }, { nama: "rekap_nilai", mb: 0.3 }] },
-        keamanan: { login_gagal_24j: 0, akun_terkunci: 0 },
-        whatsapp: { tersedia: false, otomatis: false, terkirim_24j: 0, gagal_24j: 0 },
-        galat: { jumlah_24j: 0, terakhir: [] },
-        cadangan: { ...db.cadangan, hari_lalu: 0 },
-        langganan: lang,
-      },
-    }
-  }
-  if (method === "GET" && path === "/status/ringkas") {
-    const lang = computeLangganan(db.langganan)
-    const jumlah = lang.pengingat_aktif ? 1 : 0
-    const statusRingkas = lang.terkunci || lang.status_efektif === "masa_tenggang" ? "bahaya" : jumlah > 0 ? "peringatan" : "baik"
-    return { status: 200, data: { status: statusRingkas, jumlah } }
-  }
+  if (method === "GET" && path === "/status") return { status: 200, data: { status: "sehat", jumlah: 0, masalah: [] } }
+  if (method === "GET" && path === "/status/ringkas") return { status: 200, data: { status: "sehat", jumlah: 0 } }
 
   // ===== MUTATIONS =====
-  const langSekarang = computeLangganan(db.langganan)
-  if ((user?.role === "admin" || user?.role === "guru") && langSekarang.terkunci) {
-    return { status: 402, data: { message: "Masa aktif langganan sekolah telah berakhir. Hubungi pengelola untuk perpanjangan." } }
-  }
-
   if (method === "POST" && path === "/ppdb/daftar") {
     const nomor = `PPDB-${new Date().getFullYear()}-${String(db.ppdb.length + 1).padStart(4, "0")}`
     const item = { id: nextId(), nomor, tahun: db.ppdbInfo.tahun, status: "menunggu", catatan: "", dibuat: new Date().toISOString().slice(0, 10), ...(body || {}) }

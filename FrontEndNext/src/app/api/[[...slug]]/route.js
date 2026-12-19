@@ -9,7 +9,6 @@ async function dispatch(req, context) {
   const url = new URL(req.url)
   const query = Object.fromEntries(url.searchParams.entries())
   const authHeader = req.headers.get("authorization") || ""
-  const hostKey = req.headers.get("x-host-key") || ""
 
   let body = null
   let formData = null
@@ -29,7 +28,7 @@ async function dispatch(req, context) {
     }
   }
 
-  const res = await handleMockRequest(req.method, slug, { query, body, formData, authHeader, hostKey })
+  const res = await handleMockRequest(req.method, slug, { query, body, formData, authHeader })
   if (res.raw !== undefined) {
     return new NextResponse(res.raw, {
       status: res.status,
