@@ -1,14 +1,18 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { getGuru, getIdentitas, getLatar, updateIdentitas, updateLatar } from "../lib/api"
+import { useRouter } from "next/navigation"
+import {
+  getGuru, getIdentitas, getLatar, resetLogoSekolah, updateIdentitas, updateLatar, updateLogoSekolah,
+} from "../lib/api"
 import { useQuery } from "../lib/hooks"
-import { fieldErrors } from "../lib/format"
+import { fieldErrors, logoSekolah } from "../lib/format"
 import BobotCard from "../components/BobotCard"
 import AkademikCards from "../components/AkademikCards"
 import { Button, Card, FileDrop, Input, PageHeader, Select, Skeleton, Textarea, useToast } from "../components/ui"
 
 export default function LatarSekolah() {
+  const router = useRouter()
   const toast = useToast()
   const identitas = useQuery("/identitas", getIdentitas)
   const latar = useQuery("/latar", getLatar)
@@ -17,6 +21,8 @@ export default function LatarSekolah() {
   const [form, setForm] = useState(null)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const [logoFile, setLogoFile] = useState(null)
+  const [savingLogo, setSavingLogo] = useState(false)
   const [foto, setFoto] = useState(null)
   const [savingFoto, setSavingFoto] = useState(false)
 
@@ -40,12 +46,50 @@ export default function LatarSekolah() {
     try {
       await updateIdentitas(form)
       toast.success("Identitas sekolah diperbarui")
+      window.dispatchEvent(new CustomEvent("identitas:updated", { detail: { nama_sekolah: form.nama_sekolah } }))
       identitas.refetch()
+      router.refresh()
     } catch (err) {
       setErrors(fieldErrors(err))
       toast.error(err.message)
     } finally {
       setSaving(false)
+    }
+  }
+
+  const saveLogo = async () => {
+    if (!logoFile) return
+    setSavingLogo(true)
+    try {
+      const fd = new FormData()
+      fd.append("logo", logoFile)
+      const res = await updateLogoSekolah(fd)
+      const newLogo = res?.data?.logo_url || ""
+      toast.success("Logo sekolah diperbarui")
+      setLogoFile(null)
+      window.dispatchEvent(new CustomEvent("identitas:updated", { detail: { logo_url: newLogo } }))
+      identitas.refetch()
+      router.refresh()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setSavingLogo(false)
+    }
+  }
+
+  const resetLogo = async () => {
+    setSavingLogo(true)
+    try {
+      await resetLogoSekolah()
+      toast.success("Logo dikembalikan ke bawaan")
+      setLogoFile(null)
+      window.dispatchEvent(new CustomEvent("identitas:updated", { detail: { logo_url: "" } }))
+      identitas.refetch()
+      router.refresh()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setSavingLogo(false)
     }
   }
 
@@ -66,16 +110,19 @@ export default function LatarSekolah() {
     }
   }
 
+  const logoAktif = logoSekolah(identitas.data)
+  const adaLogoKustom = Boolean(identitas.data?.logo_url)
+
   return (
     <>
-      <PageHeader title="Profil Sekolah" subtitle="Identitas dan gambar latar yang tampil di beranda" />
+      <PageHeader title="Profil Sekolah" subtitle="Identitas, logo, dan gambar latar yang tampil di website & rapor" />
 
       <div className="grid gap-6 xl:grid-cols-5">
         <Card className="p-5 sm:p-6 xl:col-span-3">
           <h2 className="mb-4 font-bold text-slate-900">Identitas Sekolah</h2>
           {!form ? <div className="space-y-3">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12" />)}</div> : (
             <form onSubmit={saveIdentitas} className="space-y-4">
-              <Input label="Nama sekolah" required value={form.nama_sekolah} onChange={set("nama_sekolah")} error={errors.nama_sekolah} />
+              <Input label="Nama sekolah" required value={form.nama_sekolah} onChange={set("nama_sekolah")} error={errors.nama_sekolah} hint="Otomatis mengubah judul tab browser dan nama website." />
               <Select label="Kepala sekolah" required value={form.nuptk} onChange={set("nuptk")} error={errors.nuptk} hint="Pilih dari daftar guru. Jabatan guru terpilih otomatis menjadi Kepala Sekolah.">
                 <option value="">Pilih guru</option>
                 {(guru.data || []).map((g) => <option key={g.id_guru} value={g.nuptk}>{g.nama_guru} — {g.nuptk}</option>)}
@@ -110,11 +157,42 @@ export default function LatarSekolah() {
           )}
         </Card>
 
-        <Card className="space-y-4 self-start p-5 sm:p-6 xl:col-span-2">
-          <h2 className="font-bold text-slate-900">Gambar Latar Beranda</h2>
-          <FileDrop label="Gambar" maxMB={8} file={foto} onChange={setFoto} currentUrl={latar.data?.[0]?.url} hint="Disarankan landscape, minimal 1600px. Otomatis dikompres." />
-          <Button onClick={saveLatar} loading={savingFoto} disabled={!foto} className="w-full">Simpan Gambar</Button>
-        </Card>
+        <div className="space-y-6 self-start xl:col-span-2">
+          <Card className="space-y-4 p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-bold text-slate-900">Logo Sekolah</h2>
+                <p className="text-xs text-slate-500">Tampil di dock, footer, panel, favicon tab browser, &amp; PDF</p>
+              </div>
+              <img
+                src={logoAktif}
+                alt="Logo sekolah saat ini"
+                className="h-12 w-12 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-1"
+                onError={(e) => { e.currentTarget.src = "/tutwuri.png" }}
+              />
+            </div>
+            <FileDrop
+              label="Unggah Logo Baru"
+              maxMB={5}
+              file={logoFile}
+              onChange={setLogoFile}
+              currentUrl={logoAktif}
+              hint="Disarankan PNG transparan rasio 1:1 (maks 5 MB)."
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={saveLogo} loading={savingLogo} disabled={!logoFile} className="flex-1">Simpan Logo</Button>
+              {adaLogoKustom && (
+                <Button variant="secondary" onClick={resetLogo} disabled={savingLogo}>Kembalikan Default</Button>
+              )}
+            </div>
+          </Card>
+
+          <Card className="space-y-4 p-5 sm:p-6">
+            <h2 className="font-bold text-slate-900">Gambar Latar Beranda</h2>
+            <FileDrop label="Gambar" maxMB={8} file={foto} onChange={setFoto} currentUrl={latar.data?.[0]?.url} hint="Disarankan landscape, minimal 1600px. Otomatis dikompres." />
+            <Button onClick={saveLatar} loading={savingFoto} disabled={!foto} className="w-full">Simpan Gambar</Button>
+          </Card>
+        </div>
       </div>
       <BobotCard />
       <AkademikCards />

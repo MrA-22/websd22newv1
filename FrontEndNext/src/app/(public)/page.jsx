@@ -19,9 +19,9 @@ export default async function Page() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
-    name: id.nama_sekolah || "Sekolah Demo R1",
+    name: id.nama_sekolah || "Website Sekolah",
     url: safeOrigin,
-    logo: `${safeOrigin}/tutwuri.png`,
+    logo: id.logo_url || `${safeOrigin}/tutwuri.png`,
     ...(id.email ? { email: id.email } : {}),
     ...(id.noponsel ? { telephone: id.noponsel } : {}),
     ...(id.alamat_sekolah ? { address: { "@type": "PostalAddress", streetAddress: id.alamat_sekolah, addressCountry: "ID" } } : {}),

@@ -15,6 +15,7 @@ import {
 } from "react-icons/hi"
 import { useAuth } from "../../lib/auth"
 import { getIdentitas, getIzinList, getJumlahNotifikasi } from "../../lib/api"
+import { logoSekolah } from "../../lib/format"
 import { useQuery, useScrollLock, useEscape } from "../../lib/hooks"
 import { Avatar, Skeleton } from "../ui"
 
@@ -145,7 +146,7 @@ function SidebarContent({ onNavigate, notif = 0, izinCount = 0, currentTab = "" 
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 px-5 py-5">
-        <img src="/tutwuri.png" alt="" className="h-9 w-9 shrink-0 object-contain" />
+        <img src={logoSekolah(identitas)} alt="" className="h-9 w-9 shrink-0 rounded-lg object-contain" onError={(e) => { e.currentTarget.src = "/tutwuri.png" }} />
         <div className="min-w-0">
           {loading ? <Skeleton className="h-4 w-28" /> : (
             <p className="truncate text-sm font-bold text-slate-900">{identitas?.nama_sekolah || "Sekolah"}</p>
@@ -305,6 +306,7 @@ function SidebarContent({ onNavigate, notif = 0, izinCount = 0, currentTab = "" 
 export default function AdminLayout({ children }) {
   const { role } = useAuth()
   const pathname = usePathname()
+  const { data: identitas } = useQuery("/identitas", getIdentitas, { persist: true })
   const [open, setOpen] = useState(false)
   const [notif, setNotif] = useState(0)
   const [izinCount, setIzinCount] = useState(0)
@@ -384,7 +386,7 @@ export default function AdminLayout({ children }) {
             {(notif > 0 || izinCount > 0) && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
           </button>
           <div className="flex min-w-0 items-center gap-2">
-            <img src="/tutwuri.png" alt="" className="h-7 w-7 object-contain" />
+            <img src={logoSekolah(identitas)} alt="" className="h-7 w-7 rounded object-contain" onError={(e) => { e.currentTarget.src = "/tutwuri.png" }} />
             <span className="gradient-text truncate text-base font-bold">{role === "admin" ? "Panel Admin" : "Panel Guru"}</span>
           </div>
         </div>

@@ -30,10 +30,10 @@ function loadLogo(url) {
 
 const fileName = (kelasList, ext) => (kelasList.length === 1 ? `Jadwal_Kelas_${kelasList[0].nama_kelas}.${ext}` : `Jadwal_Semua_Kelas.${ext}`)
 
-export async function exportJadwalPDF({ kelasList, jadwal, slots, hariList }) {
+export async function exportJadwalPDF({ kelasList, jadwal, slots, hariList, identitas }) {
   const pdf = new jsPDF("p", "mm", "a4")
   const pageWidth = pdf.internal.pageSize.getWidth()
-  const logo = await loadLogo("/tutwuri.png")
+  const logo = (identitas?.logo_url ? await loadLogo(identitas.logo_url) : null) || (await loadLogo("/tutwuri.png"))
 
   kelasList.forEach((kelas, index) => {
     const jadwalKelas = jadwal.filter((j) => String(j.kelas_id) === String(kelas.id_kelas))

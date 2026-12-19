@@ -114,13 +114,17 @@ func (a *App) supabaseObject(folder, name string) string {
 }
 
 func (a *App) putSupabase(folder, name string, data []byte) error {
+	return a.putSupabaseCT(folder, name, data, "image/jpeg")
+}
+
+func (a *App) putSupabaseCT(folder, name string, data []byte, contentType string) error {
 	req, err := http.NewRequest(http.MethodPost, a.supabaseObject(folder, name), bytes.NewReader(data))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+a.cfg.SupabaseKey)
 	req.Header.Set("apikey", a.cfg.SupabaseKey)
-	req.Header.Set("Content-Type", "image/jpeg")
+	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("x-upsert", "true")
 
 	resp, err := httpClient.Do(req)
@@ -133,6 +137,56 @@ func (a *App) putSupabase(folder, name string, data []byte) error {
 		return fmt.Errorf("upload Supabase gagal (%d): %s", resp.StatusCode, body)
 	}
 	return nil
+}
+
+// savePNGImage memvalidasi gambar, mengecilkan (maks maxSide px), dan menyimpan PNG (transparansi terjaga) untuk logo sekolah.
+func (a *App) savePNGImage(fh *multipart.FileHeader, folder string, maxSide int) (string, error) {
+	f, err := fh.Open()
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+
+	raw, err := io.ReadAll(io.LimitReader(f, 8<<20))
+	if err != nil {
+		return "", err
+	}
+
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 8000 || cfg.Height > 8000 {
+		return "", errors.New("File harus berupa gambar yang valid.")
+	}
+	src, _, err := image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return "", errors.New("File harus berupa gambar yang valid.")
+	}
+
+	b := src.Bounds()
+	scale := math.Min(1, float64(maxSide)/float64(max(b.Dx(), b.Dy())))
+	nw := max(1, int(math.Round(float64(b.Dx())*scale)))
+	nh := max(1, int(math.Round(float64(b.Dy())*scale)))
+
+	dst := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, b, xdraw.Over, nil)
+
+	var out bytes.Buffer
+	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&out, dst); err != nil {
+		return "", err
+	}
+
+	name := fmt.Sprintf("%d_%s.png", time.Now().Unix(), randHex(3))
+	if a.supabaseOn() {
+		if err := a.putSupabaseCT(folder, name, out.Bytes(), "image/png"); err != nil {
+			return "", err
+		}
+		return name, nil
+	}
+
+	dir := filepath.Join(a.cfg.UploadDir, folder)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	return name, os.WriteFile(filepath.Join(dir, name), out.Bytes(), 0o644)
 }
 
 // deleteImage menghapus file lama (dijalankan di latar belakang; kegagalan hanya dicatat).
@@ -166,5 +220,15 @@ func (a *App) imageFromForm(r *http.Request, field, folder string, maxSide, qual
 		return "", false, nil // tidak ada file
 	}
 	name, err = a.saveImage(fh, folder, maxSide, quality)
+	return name, err == nil, err
+}
+
+// pngFromForm membaca upload gambar opsional sebagai PNG transparan (untuk logo).
+func (a *App) pngFromForm(r *http.Request, field, folder string, maxSide int) (name string, uploaded bool, err error) {
+	_, fh, ferr := r.FormFile(field)
+	if ferr != nil {
+		return "", false, nil
+	}
+	name, err = a.savePNGImage(fh, folder, maxSide)
 	return name, err == nil, err
 }

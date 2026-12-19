@@ -32,6 +32,7 @@ function createInitialState() {
     youtube: "https://youtube.com",
     facebook: "",
     tiktok: "",
+    logo_url: "",
   }
 
   const latar = [{ id: 1, gambar: "1796952955_e68205.jpg", url: DEFAULT_LATAR_FOTO }]
@@ -1000,6 +1001,23 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
   if (method === "POST" && path === "/identitas/update") {
     db.identitas = { ...db.identitas, ...(body || {}) }
     return { status: 200, data: { message: "Identitas sekolah diperbarui", data: db.identitas } }
+  }
+
+  if (method === "POST" && path === "/identitas/logo") {
+    const file = formData?.get?.("logo")
+    if (!file || typeof file.arrayBuffer !== "function") {
+      return { status: 422, data: { message: "File logo wajib dipilih." } }
+    }
+    const buf = Buffer.from(await file.arrayBuffer())
+    const mime = file.type && file.type.startsWith("image/") ? file.type : "image/png"
+    const dataUrl = `data:${mime};base64,${buf.toString("base64")}`
+    db.identitas = { ...db.identitas, logo_url: dataUrl }
+    return { status: 200, data: { message: "Logo sekolah diperbarui", data: { logo_url: dataUrl } } }
+  }
+
+  if (method === "DELETE" && path === "/identitas/logo") {
+    db.identitas = { ...db.identitas, logo_url: "" }
+    return { status: 200, data: { message: "Logo dikembalikan ke bawaan" } }
   }
 
   if (method === "POST" && path === "/guru") {

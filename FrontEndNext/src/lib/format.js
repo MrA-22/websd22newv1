@@ -53,3 +53,8 @@ export function hitungAkhir(bobot, tugas, uts, uas) {
   if (w === 0) return Math.round(komp.reduce((s, [v]) => s + Number(v), 0) / komp.length)
   return Math.round(komp.reduce((s, [v, b]) => s + Number(v) * b, 0) / w)
 }
+
+export function logoSekolah(identitas) {
+  const url = String(identitas?.logo_url || "").trim()
+  return url || "/tutwuri.png"
+}

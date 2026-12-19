@@ -7,12 +7,17 @@ const predikat = (n) => (n >= 90 ? "A" : n >= 80 ? "B" : n >= 70 ? "C" : "D")
 function loadLogo(url) {
   return new Promise((resolve) => {
     const img = new Image()
+    img.crossOrigin = "anonymous"
     img.onload = () => {
-      const c = document.createElement("canvas")
-      c.width = img.width
-      c.height = img.height
-      c.getContext("2d").drawImage(img, 0, 0)
-      resolve(c.toDataURL("image/png"))
+      try {
+        const c = document.createElement("canvas")
+        c.width = img.width
+        c.height = img.height
+        c.getContext("2d").drawImage(img, 0, 0)
+        resolve(c.toDataURL("image/png"))
+      } catch {
+        resolve(null)
+      }
     }
     img.onerror = () => resolve(null)
     img.src = url
@@ -29,7 +34,7 @@ export async function exportRaporPDF({ data, absensi, identitas }) {
   const pdf = new jsPDF("p", "mm", "a4")
   const W = pdf.internal.pageSize.getWidth()
   const s = data.siswa
-  const logo = await loadLogo("/tutwuri.png")
+  const logo = (identitas?.logo_url ? await loadLogo(identitas.logo_url) : null) || (await loadLogo("/tutwuri.png"))
   const pred = (n) => data.nilai.find((x) => x.nilai === n)?.predikat || predikat(n)
   const adaDeskripsi = data.nilai.some((n) => n.deskripsi)
 

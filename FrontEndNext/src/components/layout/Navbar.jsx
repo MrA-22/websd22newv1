@@ -19,6 +19,7 @@ import {
 } from "react-icons/hi"
 import { getIdentitas } from "../../lib/api"
 import { useAuth, homeFor } from "../../lib/auth"
+import { logoSekolah } from "../../lib/format"
 import { useQuery, useEscape } from "../../lib/hooks"
 import ThemeToggle from "../ThemeToggle"
 import CariModal from "./CariModal"
@@ -33,7 +34,7 @@ const NAV = [
   { to: "/contact", label: "Kontak", Ikon: HiOutlineMail },
 ]
 
-// Posisi sudut (derajat, 180 = kiri, 90 = atas, 0 = kanan) untuk membentuk setengah lingkaran
+// Posisi sudut (derajat, 180 = kiri, 90 = atas, 0 = kanan) untuk setengah lingkaran di mobile
 const OUTER_ANGLES = [166, 141, 115.5, 90, 64.5, 39, 14]
 const INNER_ANGLES = [142, 90, 38]
 
@@ -45,7 +46,7 @@ function radialPos(angleDeg, radius) {
   }
 }
 
-/** Dock navigasi melayang: default 1 ikon logo sekolah, saat ditekan berputar membuka setengah lingkaran dengan tombol X di tengah. */
+/** Dock navigasi hybrid: desktop tampil bar horizontal biasa; mobile tampil 1 logo sekolah berlabel "Menu" yang berputar membuka setengah lingkaran dengan tombol X di tengah. */
 export default function Navbar({ initialIdentitas = null }) {
   const pathname = usePathname()
   const { role, ready } = useAuth()
@@ -53,16 +54,8 @@ export default function Navbar({ initialIdentitas = null }) {
   const [open, setOpen] = useState(false)
   const [cari, setCari] = useState(false)
   const [menuMasuk, setMenuMasuk] = useState(false)
-  const [isWide, setIsWide] = useState(false)
-  const dockRef = useRef(null)
-
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 640px)")
-    const sync = () => setIsWide(mq.matches)
-    sync()
-    mq.addEventListener("change", sync)
-    return () => mq.removeEventListener("change", sync)
-  }, [])
+  const mobileRef = useRef(null)
+  const desktopRef = useRef(null)
 
   const aktif = (l) => (l.end ? pathname === l.to : pathname === l.to || pathname.startsWith(l.to + "/"))
   const tutupSemua = useCallback(() => {
@@ -80,7 +73,9 @@ export default function Navbar({ initialIdentitas = null }) {
   useEffect(() => {
     if (!open && !menuMasuk) return
     const onDown = (e) => {
-      if (dockRef.current && !dockRef.current.contains(e.target)) {
+      const diMobile = mobileRef.current?.contains(e.target)
+      const diDesktop = desktopRef.current?.contains(e.target)
+      if (!diMobile && !diDesktop) {
         setOpen(false)
         setMenuMasuk(false)
       }
@@ -90,8 +85,9 @@ export default function Navbar({ initialIdentitas = null }) {
   }, [open, menuMasuk])
 
   const sekolah = data?.nama_sekolah || "Sekolah"
-  const outerR = isWide ? 162 : 142
-  const innerR = isWide ? 88 : 78
+  const logo = logoSekolah(data)
+  const outerR = 142
+  const innerR = 78
 
   const slotTransition = (idx) => ({
     type: "spring",
@@ -121,6 +117,7 @@ export default function Navbar({ initialIdentitas = null }) {
 
   return (
     <>
+      {/* -------- MODE MOBILE (<768px): 1 logo berputar -> setengah lingkaran -------- */}
       <AnimatePresence>
         {open && (
           <motion.div
@@ -136,7 +133,7 @@ export default function Navbar({ initialIdentitas = null }) {
         )}
       </AnimatePresence>
 
-      <div ref={dockRef} className="dock-root">
+      <div ref={mobileRef} className="dock-mobile">
         <AnimatePresence>
           {open && (
             <motion.div
@@ -164,7 +161,7 @@ export default function Navbar({ initialIdentitas = null }) {
                     <>
                       <Link
                         href={l.to}
-                        className="dock-radial-btn"
+                        className="dock-btn"
                         aria-current={aktif(l) ? "page" : undefined}
                         aria-label={l.label}
                         title={l.label}
@@ -184,7 +181,7 @@ export default function Navbar({ initialIdentitas = null }) {
                   <>
                     <button
                       type="button"
-                      className="dock-radial-btn"
+                      className="dock-btn"
                       onClick={() => {
                         tutupSemua()
                         setCari(true)
@@ -215,14 +212,14 @@ export default function Navbar({ initialIdentitas = null }) {
                   9,
                   !ready ? (
                     <>
-                      <span className="dock-radial-btn" aria-hidden="true" />
+                      <span className="dock-btn" aria-hidden="true" />
                       <span className="dock-radial-label">Akun</span>
                     </>
                   ) : role ? (
                     <>
                       <Link
                         href={homeFor(role)}
-                        className="dock-radial-btn"
+                        className="dock-btn"
                         aria-label="Buka dashboard"
                         title="Dashboard"
                         onClick={tutupSemua}
@@ -235,7 +232,7 @@ export default function Navbar({ initialIdentitas = null }) {
                     <>
                       <button
                         type="button"
-                        className="dock-radial-btn"
+                        className="dock-btn"
                         onClick={() => setMenuMasuk((v) => !v)}
                         aria-label="Masuk"
                         title="Masuk"
@@ -311,11 +308,133 @@ export default function Navbar({ initialIdentitas = null }) {
                 transition={{ duration: 0.18 }}
                 className="flex items-center justify-center"
               >
-                <img src="/tutwuri.png" alt={sekolah} className="dock-trigger-logo" width="36" height="36" />
+                <img
+                  src={logo}
+                  alt={sekolah}
+                  className="dock-trigger-logo"
+                  width="36"
+                  height="36"
+                  onError={(e) => { e.currentTarget.src = "/tutwuri.png" }}
+                />
               </motion.span>
             )}
           </AnimatePresence>
         </motion.button>
+
+        {/* Tulisan kecil di bawah docking logo */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={open ? "tutup" : "menu"}
+            className="dock-trigger-label"
+            aria-hidden="true"
+            initial={{ opacity: 0, y: -2, x: "-50%" }}
+            animate={{ opacity: 1, y: 0, x: "-50%" }}
+            exit={{ opacity: 0, y: 2, x: "-50%" }}
+            transition={{ duration: 0.15 }}
+          >
+            {open ? "Tutup" : "Menu"}
+          </motion.span>
+        </AnimatePresence>
+      </div>
+
+      {/* -------- MODE DESKTOP (>=768px): DOCK HORIZONTAL BIASA -------- */}
+      <div ref={desktopRef} className="dock-desktop">
+        <Link href="/" className="dock-desktop-logo-wrap" title={sekolah} aria-label={sekolah}>
+          <img
+            src={logo}
+            alt={sekolah}
+            width="28"
+            height="28"
+            onError={(e) => { e.currentTarget.src = "/tutwuri.png" }}
+          />
+          <span className="dock-desktop-logo-text">Beranda</span>
+        </Link>
+
+        <span className="dock-sep" aria-hidden="true" />
+
+        <nav aria-label="Navigasi desktop">
+          {NAV.map((l) => (
+            <Link
+              key={l.to}
+              href={l.to}
+              className="dock-btn"
+              data-label={l.label}
+              aria-current={aktif(l) ? "page" : undefined}
+              aria-label={l.label}
+            >
+              <l.Ikon aria-hidden="true" />
+            </Link>
+          ))}
+        </nav>
+
+        <span className="dock-sep" aria-hidden="true" />
+
+        <button
+          type="button"
+          className="dock-btn"
+          data-label="Cari"
+          onClick={() => {
+            setMenuMasuk(false)
+            setCari(true)
+          }}
+          aria-label="Cari halaman atau artikel"
+          aria-haspopup="dialog"
+        >
+          <HiOutlineSearch aria-hidden="true" />
+        </button>
+
+        <span className="inline-flex" data-label="Tema">
+          <ThemeToggle varian="dock" />
+        </span>
+
+        {!ready ? (
+          <span className="dock-btn" aria-hidden="true" />
+        ) : role ? (
+          <Link
+            href={homeFor(role)}
+            className="dock-btn"
+            data-label="Panel"
+            aria-label="Buka dashboard"
+          >
+            <HiOutlineViewGrid aria-hidden="true" />
+          </Link>
+        ) : (
+          <div className="dock-desktop-menu-wrap">
+            <button
+              type="button"
+              className="dock-btn"
+              data-label="Masuk"
+              onClick={() => setMenuMasuk((v) => !v)}
+              aria-label="Masuk"
+              aria-haspopup="menu"
+              aria-expanded={menuMasuk}
+            >
+              <HiOutlineLogin aria-hidden="true" />
+            </button>
+
+            <AnimatePresence>
+              {menuMasuk && (
+                <motion.div
+                  key="dock-desktop-menu"
+                  className="dock-desktop-menu"
+                  role="menu"
+                  aria-label="Pilih jenis masuk"
+                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                  transition={{ duration: 0.14 }}
+                >
+                  <Link href="/loginorangtua" role="menuitem" onClick={tutupSemua}>
+                    Masuk Orang Tua
+                  </Link>
+                  <Link href="/loginadmin" role="menuitem" onClick={tutupSemua}>
+                    Masuk Admin / Guru
+                  </Link>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
       </div>
 
       <CariModal open={cari} onClose={() => setCari(false)} />

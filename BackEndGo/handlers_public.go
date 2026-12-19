@@ -13,6 +13,7 @@ import (
 const (
 	folderArtikel = "Foto_Artikel"
 	folderLatar   = "latar"
+	folderLogo    = "logo"
 )
 
 // ---------------- beranda ----------------
@@ -86,7 +87,7 @@ func (a *App) beranda(w http.ResponseWriter, r *http.Request) {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
-			extra, _ := a.ambilPengaturan(ctx, "identitas_jam", "identitas_instagram", "identitas_youtube", "identitas_facebook", "identitas_tiktok")
+			extra, _ := a.ambilPengaturan(ctx, "identitas_jam", "identitas_instagram", "identitas_youtube", "identitas_facebook", "identitas_tiktok", "identitas_logo")
 			identitas = M{
 				"nama_sekolah": n, "alamat_sekolah": al, "email": em, "noponsel": hp,
 				"namakp_sekolah": kp, "tahun_ajaran": ta, "semester": sm,
@@ -95,6 +96,7 @@ func (a *App) beranda(w http.ResponseWriter, r *http.Request) {
 				"youtube":         extra["identitas_youtube"],
 				"facebook":        extra["identitas_facebook"],
 				"tiktok":          extra["identitas_tiktok"],
+				"logo_url":        a.mediaURL(folderLogo, extra["identitas_logo"]),
 			}
 			return err
 		})
@@ -193,7 +195,8 @@ func (a *App) identitasGet(w http.ResponseWriter, r *http.Request) {
 		err := a.db.QueryRowContext(r.Context(), `SELECT id, COALESCE(nama_sekolah,''), COALESCE(namakp_sekolah,''), COALESCE(nuptkkp::text,''),
 			COALESCE(alamat_sekolah,''), COALESCE(email,''), COALESCE(noponsel,''), COALESCE(tahun_ajaran,''), COALESCE(semester,'')
 			FROM identitas_sekolah ORDER BY id LIMIT 1`).Scan(&id, &n, &kp, &nup, &al, &em, &hp, &ta, &sm)
-		extra, _ := a.ambilPengaturan(r.Context(), "identitas_jam", "identitas_instagram", "identitas_youtube", "identitas_facebook", "identitas_tiktok")
+		extra, _ := a.ambilPengaturan(r.Context(), "identitas_jam", "identitas_instagram", "identitas_youtube", "identitas_facebook", "identitas_tiktok", "identitas_logo")
+		logoURL := a.mediaURL(folderLogo, extra["identitas_logo"])
 		if errors.Is(err, sql.ErrNoRows) {
 			return M{
 				"nama_sekolah": "", "alamat_sekolah": "", "email": "", "noponsel": "",
@@ -202,6 +205,7 @@ func (a *App) identitasGet(w http.ResponseWriter, r *http.Request) {
 				"youtube":         extra["identitas_youtube"],
 				"facebook":        extra["identitas_facebook"],
 				"tiktok":          extra["identitas_tiktok"],
+				"logo_url":        logoURL,
 			}, nil
 		}
 		return M{
@@ -212,6 +216,7 @@ func (a *App) identitasGet(w http.ResponseWriter, r *http.Request) {
 			"youtube":         extra["identitas_youtube"],
 			"facebook":        extra["identitas_facebook"],
 			"tiktok":          extra["identitas_tiktok"],
+			"logo_url":        logoURL,
 		}, err
 	})
 	if err != nil {
@@ -336,6 +341,52 @@ func (a *App) identitasUpdate(w http.ResponseWriter, r *http.Request) {
 	a.cache.Flush("identitas", "guru")
 	a.catat(r, "ubah", "identitas sekolah", nama)
 	ok(w, "Identitas berhasil diperbarui", nil)
+}
+
+// POST /api/identitas/logo — ganti logo sekolah (disimpan sebagai PNG transparan).
+func (a *App) identitasLogoUpdate(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
+		fail(w, http.StatusBadRequest, "Form tidak valid atau file terlalu besar (maks 5 MB).")
+		return
+	}
+	name, uploaded, err := a.pngFromForm(r, "logo", folderLogo, 512)
+	if err != nil {
+		fail(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if !uploaded {
+		fail(w, http.StatusUnprocessableEntity, "File logo wajib dipilih.")
+		return
+	}
+
+	cur, _ := a.ambilPengaturan(r.Context(), "identitas_logo")
+	if err := a.setPengaturan(r.Context(), "identitas_logo", name); err != nil {
+		a.deleteImage(folderLogo, name)
+		serverError(w, err)
+		return
+	}
+	if cur["identitas_logo"] != "" && cur["identitas_logo"] != name {
+		a.deleteImage(folderLogo, cur["identitas_logo"])
+	}
+	a.cache.Flush("identitas")
+	a.catat(r, "ubah", "logo sekolah", "")
+	ok(w, "Logo sekolah berhasil diperbarui", M{"logo_url": a.mediaURL(folderLogo, name)})
+}
+
+// DELETE /api/identitas/logo — kembalikan logo sekolah ke bawaan.
+func (a *App) identitasLogoReset(w http.ResponseWriter, r *http.Request) {
+	cur, _ := a.ambilPengaturan(r.Context(), "identitas_logo")
+	if err := a.setPengaturan(r.Context(), "identitas_logo", ""); err != nil {
+		serverError(w, err)
+		return
+	}
+	if cur["identitas_logo"] != "" {
+		a.deleteImage(folderLogo, cur["identitas_logo"])
+	}
+	a.cache.Flush("identitas")
+	a.catat(r, "hapus", "logo sekolah", "kembali ke bawaan")
+	ok(w, "Logo dikembalikan ke bawaan", nil)
 }
 
 // ---------------- latar ----------------

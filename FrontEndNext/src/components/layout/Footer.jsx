@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { FaClock, FaEnvelope, FaFacebookF, FaInstagram, FaMapMarkerAlt, FaPhone, FaTiktok, FaWhatsapp, FaYoutube } from "react-icons/fa"
 import { getIdentitas, getProfil } from "../../lib/api"
-import { waLink } from "../../lib/format"
+import { logoSekolah, waLink } from "../../lib/format"
 import { useQuery } from "../../lib/hooks"
 import { barisMisi } from "../../lib/profil"
 import PasangAplikasi from "../PasangAplikasi"
@@ -29,12 +29,13 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
   const misi = barisMisi(profil.data?.misi)
   const adaVisiMisi = visi !== "" || misi.length > 0
   const wa = waLink(data?.noponsel)
+  const logo = logoSekolah(data)
 
   // ---- format awal (tidak diubah) ----
   const merek = (
     <div>
       <div className="flex items-center gap-2.5">
-        <img src="/tutwuri.png" alt="" className="h-9 w-9 object-contain" loading="lazy" />
+        <img src={logo} alt="" className="h-9 w-9 rounded-lg object-contain" loading="lazy" onError={(e) => { e.currentTarget.src = "/tutwuri.png" }} />
         <p className="gradient-text text-lg font-bold">{data?.nama_sekolah || "Sekolah"}</p>
       </div>
       <p className="mt-3 text-sm leading-relaxed text-slate-500">
@@ -94,7 +95,7 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
   const bagianSejarah = sejarah !== "" && (
     <section aria-labelledby="footer-sejarah">
       <div className="mb-3 flex items-center gap-2.5">
-        <img src="/tutwuri.png" alt="" className="h-9 w-9 object-contain" loading="lazy" />
+        <img src={logo} alt="" className="h-9 w-9 rounded-lg object-contain" loading="lazy" onError={(e) => { e.currentTarget.src = "/tutwuri.png" }} />
         <div>
           <p className="gradient-text text-lg font-bold leading-tight">{data?.nama_sekolah || "Sekolah"}</p>
           <h2 id="footer-sejarah" className="text-xs font-semibold text-slate-500">Sejarah Sekolah</h2>

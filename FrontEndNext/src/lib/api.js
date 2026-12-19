@@ -59,6 +59,8 @@ export const addJadwal = (data) => post("/jadwal", data).then(afterWrite("/jadwa
 export const deleteJadwal = (id) => del(`/jadwal/${id}`).then(afterWrite("/jadwal"))
 export const resetJadwal = (kelas_id) => post("/jadwal/reset", { kelas_id }).then(afterWrite("/jadwal"))
 export const updateIdentitas = (data) => post("/identitas/update", data).then(afterWrite("/identitas", "/beranda", "/guru"))
+export const updateLogoSekolah = (formData) => post("/identitas/logo", formData).then(afterWrite("/identitas", "/beranda"))
+export const resetLogoSekolah = () => del("/identitas/logo").then(afterWrite("/identitas", "/beranda"))
 export const updateLatar = (formData) => post("/latar/update", formData).then(afterWrite("/latar", "/beranda"))
 export const addArtikel = (formData) => post("/artikel", formData).then(afterWrite("/artikel", "/beranda"))
 export const updateArtikel = (id, formData) => post(`/artikel/${id}`, formData).then(afterWrite("/artikel", "/beranda"))

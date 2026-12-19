@@ -256,6 +256,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/jadwal/{id}", admin(a.jadwalDelete))
 
 	mux.HandleFunc("POST /api/identitas/update", admin(a.identitasUpdate))
+	mux.HandleFunc("POST /api/identitas/logo", admin(a.identitasLogoUpdate))
+	mux.HandleFunc("DELETE /api/identitas/logo", admin(a.identitasLogoReset))
 	mux.HandleFunc("POST /api/latar/update", admin(a.latarUpdate))
 
 	mux.HandleFunc("POST /api/artikel", admin(a.artikelStore))

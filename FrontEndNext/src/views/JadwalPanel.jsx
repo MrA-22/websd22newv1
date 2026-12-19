@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { HiOutlineCalendar, HiOutlineDocumentDownload, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi"
-import { addJadwal, addMapel, deleteJadwal, getGuru, getJadwal, getKelas, getMapel, resetJadwal } from "../lib/api"
+import { addJadwal, addMapel, deleteJadwal, getGuru, getIdentitas, getJadwal, getKelas, getMapel, resetJadwal } from "../lib/api"
 import { useQuery } from "../lib/hooks"
 import { HARI, fieldErrors, hhmm } from "../lib/format"
 import { generateSlots } from "../lib/jadwalSlots"
@@ -129,9 +129,9 @@ export default function JadwalPanel() {
   const doExport = async (type) => {
     setExporting(type)
     try {
-      const mod = await import("../lib/exportJadwal")
+      const [mod, identitas] = await Promise.all([import("../lib/exportJadwal"), getIdentitas().catch(() => null)])
       const list = exportKelas === "all" ? kelasList : kelasList.filter((k) => String(k.id_kelas) === exportKelas)
-      const args = { kelasList: list, jadwal: jadwal.data || [], slots, hariList: HARI }
+      const args = { kelasList: list, jadwal: jadwal.data || [], slots, hariList: HARI, identitas }
       await (type === "pdf" ? mod.exportJadwalPDF(args) : mod.exportJadwalWord(args))
     } catch (err) {
       toast.error("Gagal membuat file: " + err.message)
