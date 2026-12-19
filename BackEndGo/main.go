@@ -483,6 +483,10 @@ func (a *App) ensureSchema(ctx context.Context) {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_pengajuan_izin_kelas_status ON pengajuan_izin (id_kelas, status, id DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_pengajuan_izin_siswa ON pengajuan_izin (id_siswa, id DESC)`,
+		`ALTER TABLE absensi_harian ADD COLUMN IF NOT EXISTS diperbarui TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
+		`ALTER TABLE pengajuan_izin ADD COLUMN IF NOT EXISTS diperbarui TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
+		`ALTER TABLE pengajuan_izin ADD COLUMN IF NOT EXISTS catatan_verifikasi TEXT`,
+		`ALTER TABLE pengajuan_izin ADD COLUMN IF NOT EXISTS diverifikasi_oleh TEXT`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {

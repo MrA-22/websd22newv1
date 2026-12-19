@@ -302,7 +302,7 @@ func (a *App) izinVerifikasi(w http.ResponseWriter, r *http.Request) {
 	var idSiswa int64
 	var idKelas sql.NullInt64
 	var jenis, tm, ts, alasan, namaSiswa string
-	err := a.db.QueryRowContext(r.Context(), `SELECT p.id_siswa, p.id_kelas, p.jenis,
+	err := a.db.QueryRowContext(r.Context(), `SELECT p.id_siswa, COALESCE(p.id_kelas, s.id_kelas), p.jenis,
 		to_char(p.tanggal_mulai,'YYYY-MM-DD'), to_char(p.tanggal_selesai,'YYYY-MM-DD'), p.alasan, s.nama_siswa
 		FROM pengajuan_izin p JOIN siswa s ON s.id_siswa = p.id_siswa WHERE p.id = $1`, id).
 		Scan(&idSiswa, &idKelas, &jenis, &tm, &ts, &alasan, &namaSiswa)
@@ -339,28 +339,51 @@ func (a *App) izinVerifikasi(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 
+	catNull := sql.NullString{String: cat, Valid: cat != ""}
+	olehNull := sql.NullString{String: oleh, Valid: oleh != ""}
 	if _, err := tx.ExecContext(r.Context(), `UPDATE pengajuan_izin SET status=$1, catatan_verifikasi=$2, diverifikasi_oleh=$3, diperbarui=NOW() WHERE id=$4`,
-		st, nullIfEmpty(cat), nullIfEmpty(oleh), id); err != nil {
+		st, catNull, olehNull, id); err != nil {
 		serverError(w, err)
 		return
 	}
 
 	if st == "disetujui" && idKelas.Valid {
-		t1, _ := time.Parse("2006-01-02", tm)
-		t2, _ := time.Parse("2006-01-02", ts)
+		t1, err1 := time.Parse("2006-01-02", tm)
+		t2, err2 := time.Parse("2006-01-02", ts)
+		if err1 != nil || err2 != nil || t2.Before(t1) {
+			fail(w, http.StatusUnprocessableEntity, "Rentang tanggal pengajuan tidak valid.")
+			return
+		}
+		if t2.Sub(t1) > 14*24*time.Hour {
+			t2 = t1.AddDate(0, 0, 14)
+		}
 		ket := alasan
 		if rs := []rune(ket); len(rs) > 190 {
 			ket = string(rs[:190])
 		}
+		ketNull := sql.NullString{String: ket, Valid: ket != ""}
 		for cur := t1; !cur.After(t2); cur = cur.AddDate(0, 0, 1) {
 			tglStr := cur.Format("2006-01-02")
-			if _, err := tx.ExecContext(r.Context(), `INSERT INTO absensi_harian (id_siswa, id_kelas, tanggal, status, keterangan, dicatat_oleh)
-				VALUES ($1,$2,$3::date,$4,$5,$6)
-				ON CONFLICT (id_siswa, tanggal) DO UPDATE SET status = EXCLUDED.status, keterangan = EXCLUDED.keterangan,
-					id_kelas = EXCLUDED.id_kelas, dicatat_oleh = EXCLUDED.dicatat_oleh, diperbarui = NOW()`,
-				idSiswa, idKelas.Int64, tglStr, jenis, ket, oleh); err != nil {
-				serverError(w, err)
+			var existID int64
+			qerr := tx.QueryRowContext(r.Context(), `SELECT id FROM absensi_harian WHERE id_siswa=$1 AND tanggal=$2::date LIMIT 1`,
+				idSiswa, tglStr).Scan(&existID)
+			if qerr != nil && !errors.Is(qerr, sql.ErrNoRows) {
+				serverError(w, qerr)
 				return
+			}
+			if existID > 0 {
+				if _, err := tx.ExecContext(r.Context(), `UPDATE absensi_harian SET id_kelas=$1, status=$2, keterangan=$3, dicatat_oleh=$4 WHERE id=$5`,
+					idKelas.Int64, jenis, ketNull, olehNull, existID); err != nil {
+					serverError(w, err)
+					return
+				}
+			} else {
+				if _, err := tx.ExecContext(r.Context(), `INSERT INTO absensi_harian (id_siswa, id_kelas, tanggal, status, keterangan, dicatat_oleh)
+					VALUES ($1,$2,$3::date,$4,$5,$6)`,
+					idSiswa, idKelas.Int64, tglStr, jenis, ketNull, olehNull); err != nil {
+					serverError(w, err)
+					return
+				}
 			}
 		}
 	}
