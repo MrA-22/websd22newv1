@@ -11,7 +11,7 @@ export default function ThemeToggle({ className, varian }) {
   useEffect(() => { setTema(document.documentElement.classList.contains("dark") ? "gelap" : "terang") }, [])
 
   const dock = varian === "dock"
-  if (!tema) return <span className={dock ? "dock-item" : "inline-block h-10 w-10"} aria-hidden="true" />
+  if (!tema) return <span className={dock ? "dock-radial-btn" : "inline-block h-10 w-10"} aria-hidden="true" />
   const ganti = () => {
     const baru = tema === "gelap" ? "terang" : "gelap"
     setTema(baru)
@@ -21,7 +21,7 @@ export default function ThemeToggle({ className, varian }) {
   const label = tema === "gelap" ? "Ganti ke mode terang" : "Ganti ke mode gelap"
   return (
     <button type="button" onClick={ganti} aria-label={label} title={label}
-      className={dock ? "dock-item" : clsx("flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800", className)}>
+      className={dock ? "dock-radial-btn" : clsx("flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800", className)}>
       {tema === "gelap" ? <HiOutlineSun className="h-5 w-5" aria-hidden="true" /> : <HiOutlineMoon className="h-5 w-5" aria-hidden="true" />}
     </button>
   )
