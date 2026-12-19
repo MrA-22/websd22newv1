@@ -7,9 +7,26 @@ import { SKRIP_TEMA } from "../lib/tema"
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" })
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://websisdemo.mrapro.site").trim().replace(/\/+$/, "")
+
 export const metadata = {
+  metadataBase: new URL(/^https?:\/\//i.test(SITE_URL) ? SITE_URL : "https://websisdemo.mrapro.site"),
   title: { default: "Sekolah Demo R1", template: "%s · Sekolah Demo R1" },
-  description: "Website resmi Sekolah Demo R1: profil sekolah, artikel, galeri, dan informasi akademik.",
+  description: "Website resmi Sekolah Demo R1: profil sekolah, artikel, galeri, PPDB online, ekstrakurikuler, dan informasi akademik.",
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    siteName: "Sekolah Demo R1",
+    title: "Sekolah Demo R1",
+    description: "Website resmi Sekolah Demo R1: profil sekolah, artikel, galeri, PPDB online, ekstrakurikuler, dan informasi akademik.",
+    images: [{ url: "/tutwuri.png", width: 512, height: 512, alt: "Logo Sekolah" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "Sekolah Demo R1",
+    description: "Website resmi Sekolah Demo R1: profil sekolah, artikel, galeri, PPDB online, dan informasi akademik.",
+    images: ["/tutwuri.png"],
+  },
   icons: { icon: "/tutwuri.ico", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Sekolah Dm R1", statusBarStyle: "default" },
 }

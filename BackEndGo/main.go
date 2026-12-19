@@ -133,6 +133,13 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/absensi", adminGuru(a.absensiSimpan))
 	mux.HandleFunc("GET /api/absensi/rekap", adminGuru(a.absensiRekap))
 	mux.HandleFunc("GET /api/absensi-saya", a.auth("siswa")(a.absensiSaya))
+	mux.HandleFunc("POST /api/izin-saya", a.auth("siswa")(a.izinSayaStore))
+	mux.HandleFunc("GET /api/izin-saya", a.auth("siswa")(a.izinSayaList))
+	mux.HandleFunc("GET /api/izin", adminGuru(a.izinList))
+	mux.HandleFunc("PUT /api/izin/{id}", adminGuru(a.izinVerifikasi))
+	mux.HandleFunc("GET /api/izin/{id}/lampiran", a.auth("admin", "guru", "siswa")(a.izinLampiran))
+	mux.HandleFunc("GET /api/riwayat-nilai-saya", a.auth("siswa")(a.riwayatNilaiSaya))
+	mux.HandleFunc("GET /api/guru/ringkasan", adminGuru(a.guruRingkasan))
 
 	// Tahap 3: kalender, album, profil, PPDB
 	mux.HandleFunc("GET /api/kegiatan", pub(a.kegiatanList))
@@ -453,6 +460,27 @@ func (a *App) ensureSchema(ctx context.Context) {
 			data BYTEA,
 			diperbarui TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		)`,
+		// Pengajuan izin / sakit online dari orang tua (lampiran disimpan privat di DB)
+		`CREATE TABLE IF NOT EXISTS pengajuan_izin (
+			id BIGSERIAL PRIMARY KEY,
+			id_siswa BIGINT NOT NULL,
+			id_kelas BIGINT,
+			jenis TEXT NOT NULL,
+			tanggal_mulai DATE NOT NULL,
+			tanggal_selesai DATE NOT NULL,
+			alasan TEXT NOT NULL,
+			lampiran_nama TEXT,
+			lampiran_mime TEXT,
+			lampiran_ukuran INT NOT NULL DEFAULT 0,
+			lampiran_data BYTEA,
+			status TEXT NOT NULL DEFAULT 'menunggu',
+			catatan_verifikasi TEXT,
+			diverifikasi_oleh TEXT,
+			dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			diperbarui TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_pengajuan_izin_kelas_status ON pengajuan_izin (id_kelas, status, id DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_pengajuan_izin_siswa ON pengajuan_izin (id_siswa, id DESC)`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {

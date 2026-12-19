@@ -9,6 +9,8 @@ import { nilaiColor, tanggal } from "../lib/format"
 import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from "../components/ui"
 import PengumumanList from "../components/PengumumanList"
 import JadwalSaya from "../components/JadwalSaya"
+import IzinOnlineCard from "../components/IzinOnlineCard"
+import PerkembanganNilaiChart from "../components/charts/PerkembanganNilaiChart"
 import ThemeToggle from "../components/ThemeToggle"
 import PasangAplikasi from "../components/PasangAplikasi"
 
@@ -158,6 +160,10 @@ export default function OrangTua() {
           </ul>
         )}
       </Card>
+
+      <IzinOnlineCard />
+
+      <PerkembanganNilaiChart />
 
       {data?.catatan_wali && (
         <Card className="p-4 sm:p-5">

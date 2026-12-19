@@ -1,11 +1,22 @@
 "use client"
 
 import { useState } from "react"
-import { FaEnvelope, FaMapMarkerAlt, FaPhone, FaWhatsapp } from "react-icons/fa"
+import { FaClock, FaEnvelope, FaFacebookF, FaInstagram, FaMapMarkerAlt, FaPhone, FaTiktok, FaWhatsapp, FaYoutube } from "react-icons/fa"
 import { getIdentitas } from "../lib/api"
 import { useQuery } from "../lib/hooks"
 import { waLink } from "../lib/format"
 import { Button, Card, Input, Textarea, useToast } from "../components/ui"
+
+function safeHttpUrl(val) {
+  const s = String(val || "").trim()
+  if (!s) return ""
+  try {
+    const u = new URL(s)
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : ""
+  } catch {
+    return ""
+  }
+}
 
 // Konfigurasi EmailJS (kunci publik). Bisa diganti lewat .env — lihat .env.example
 const EMAIL = {
@@ -48,9 +59,16 @@ export default function ContactHome() {
   const wa = waLink(data?.noponsel)
   const info = [
     { icon: FaMapMarkerAlt, label: "Alamat", value: data?.alamat_sekolah },
+    { icon: FaClock, label: "Jam Operasional", value: data?.jam_operasional },
     { icon: FaEnvelope, label: "Email", value: data?.email, href: data?.email && `mailto:${data.email}` },
     { icon: FaPhone, label: "Telepon", value: data?.noponsel, href: data?.noponsel && `tel:${data.noponsel}` },
   ]
+  const sosmed = [
+    { label: "Instagram", href: safeHttpUrl(data?.instagram), icon: FaInstagram, tone: "hover:bg-pink-50 hover:text-pink-600" },
+    { label: "YouTube", href: safeHttpUrl(data?.youtube), icon: FaYoutube, tone: "hover:bg-red-50 hover:text-red-600" },
+    { label: "Facebook", href: safeHttpUrl(data?.facebook), icon: FaFacebookF, tone: "hover:bg-blue-50 hover:text-blue-600" },
+    { label: "TikTok", href: safeHttpUrl(data?.tiktok), icon: FaTiktok, tone: "hover:bg-slate-200 hover:text-slate-900" },
+  ].filter((s) => s.href)
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
@@ -68,7 +86,27 @@ export default function ContactHome() {
               </div>
             </div>
           ))}
-          {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn btn-success w-full"><FaWhatsapp /> Chat WhatsApp</a>}
+          {sosmed.length > 0 && (
+            <div className="border-t border-slate-100 pt-4">
+              <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Media Sosial</p>
+              <div className="flex flex-wrap gap-2">
+                {sosmed.map((s) => (
+                  <a
+                    key={s.label}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={s.label}
+                    title={s.label}
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition ${s.tone}`}
+                  >
+                    <s.icon className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+          {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-success w-full"><FaWhatsapp /> Chat WhatsApp</a>}
         </Card>
 
         <Card className="p-5 sm:p-6 lg:col-span-3">

@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react"
 import clsx from "clsx"
-import { HiOutlineCheck, HiOutlineChatAlt2, HiOutlineClipboardCheck, HiOutlineDocumentDownload } from "react-icons/hi"
-import { getAbsensi, getKelas, getRekapAbsensi, saveAbsensi } from "../lib/api"
+import { HiOutlineCheck, HiOutlineChatAlt2, HiOutlineClipboardCheck, HiOutlineDocumentDownload, HiOutlineDocumentText, HiOutlinePaperClip, HiOutlineX } from "react-icons/hi"
+import { ambilLampiranIzin, getAbsensi, getIzinList, getKelas, getRekapAbsensi, saveAbsensi, verifikasiIzin } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
-import { waLink } from "../lib/format"
-import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, ResponsiveTable, Select, Skeleton, useToast } from "../components/ui"
+import { tanggal as fmtTanggal, waLink } from "../lib/format"
+import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, PageHeader, ResponsiveTable, Select, Skeleton, useToast } from "../components/ui"
 
 const STATUS = [
   { key: "hadir", label: "Hadir", on: "bg-emerald-600 text-white border-emerald-600", off: "text-emerald-700 hover:bg-emerald-50" },
@@ -77,6 +77,28 @@ export default function PanelAbsensi() {
   const [rekapLoading, setRekapLoading] = useState(false)
   const [rekapError, setRekapError] = useState(null)
 
+  const [izinList, setIzinList] = useState([])
+  const [izinLoading, setIzinLoading] = useState(false)
+  const [izinError, setIzinError] = useState(null)
+  const [izinCatatan, setIzinCatatan] = useState({})
+  const [izinBusy, setIzinBusy] = useState(0)
+  const [lampiranPreview, setLampiranPreview] = useState(null)
+  const [lampiranBusy, setLampiranBusy] = useState(0)
+
+  // Dukung ?tab=izin dari pintasan Dashboard Guru tanpa membutuhkan Suspense
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const t = new URLSearchParams(window.location.search).get("tab")
+      if (t === "izin" || t === "rekap" || t === "isi") setTab(t)
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (lampiranPreview?.url) URL.revokeObjectURL(lampiranPreview.url)
+    }
+  }, [lampiranPreview])
+
   // Pilih kelas pertama otomatis
   useEffect(() => {
     if (!kelasId && kelasList.length > 0) setKelasId(String(kelasList[0].id_kelas))
@@ -113,6 +135,69 @@ export default function PanelAbsensi() {
       .finally(() => alive && setRekapLoading(false))
     return () => { alive = false }
   }, [kelasId, bulan, tab, reload])
+
+  // Muat daftar pengajuan izin untuk kelas terpilih (juga dipakai untuk lencana jumlah menunggu)
+  useEffect(() => {
+    if (!kelasId) return
+    let alive = true
+    setIzinLoading(true)
+    setIzinError(null)
+    getIzinList({ kelas_id: kelasId })
+      .then((res) => alive && setIzinList(Array.isArray(res) ? res : []))
+      .catch((err) => alive && setIzinError(err))
+      .finally(() => alive && setIzinLoading(false))
+    return () => { alive = false }
+  }, [kelasId, reload])
+
+  const izinMenungguCount = useMemo(
+    () => izinList.filter((i) => i.status === "menunggu").length,
+    [izinList]
+  )
+
+  const handleVerifikasi = async (id, status) => {
+    setIzinBusy(id)
+    try {
+      const res = await verifikasiIzin(id, { status, catatan: izinCatatan[id] || "" })
+      toast.success(res?.message || (status === "disetujui" ? "Pengajuan disetujui" : "Pengajuan ditolak"))
+      setReload((n) => n + 1)
+    } catch (err) {
+      toast.error(err.message || "Gagal memverifikasi pengajuan")
+    } finally {
+      setIzinBusy(0)
+    }
+  }
+
+  const bukaLampiran = async (item) => {
+    setLampiranBusy(item.id)
+    try {
+      const { blob, type, nama } = await ambilLampiranIzin(item.id)
+      const url = URL.createObjectURL(blob)
+      const labelNama = nama || item.lampiran_nama || `lampiran-${item.id}`
+      if (type.startsWith("image/")) {
+        setLampiranPreview((prev) => {
+          if (prev?.url) URL.revokeObjectURL(prev.url)
+          return { url, type, nama: labelNama }
+        })
+      } else {
+        const a = document.createElement("a")
+        a.href = url
+        a.download = labelNama
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
+    } catch (err) {
+      toast.error(err.message || "Gagal membuka lampiran")
+    } finally {
+      setLampiranBusy(0)
+    }
+  }
+
+  const tutupLampiran = () => {
+    if (lampiranPreview?.url) URL.revokeObjectURL(lampiranPreview.url)
+    setLampiranPreview(null)
+  }
 
   const setStatus = (id, status) =>
     setRows((rs) => rs.map((r) => (r.id_siswa === id ? { ...r, status, keterangan: status === "hadir" ? "" : r.keterangan } : r)))
@@ -215,17 +300,27 @@ export default function PanelAbsensi() {
             </Select>
             {tab === "isi" ? (
               <Input label="Tanggal" type="date" value={tanggal} max={hariIni()} onChange={(e) => e.target.value && setTanggal(e.target.value)} className="sm:w-48" />
-            ) : (
+            ) : tab === "rekap" ? (
               <Input label="Bulan" type="month" value={bulan} max={bulanIni()} onChange={(e) => e.target.value && setBulan(e.target.value)} className="sm:w-48" />
-            )}
-            <div className="flex gap-2 sm:ml-auto" role="tablist" aria-label="Mode absensi">
-              {[["isi", "Isi Absensi"], ["rekap", "Rekap Bulanan"]].map(([k, label]) => (
+            ) : null}
+            <div className="flex flex-wrap gap-2 sm:ml-auto" role="tablist" aria-label="Mode absensi">
+              {[
+                ["isi", "Isi Absensi"],
+                ["rekap", "Rekap Bulanan"],
+                ["izin", "Pengajuan Izin"],
+              ].map(([k, label]) => (
                 <button
                   key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                  className={clsx("rounded-xl px-4 py-2 text-sm font-semibold transition",
+                  className={clsx("inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition",
                     tab === k ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}
                 >
                   {label}
+                  {k === "izin" && izinMenungguCount > 0 && (
+                    <span className={clsx("inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
+                      tab === k ? "bg-white/25 text-white" : "bg-amber-500 text-white")}>
+                      {izinMenungguCount}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -296,33 +391,151 @@ export default function PanelAbsensi() {
                 </div>
               </>
             )
-          ) : rekapError ? (
-            <Card><ErrorState error={rekapError} onRetry={() => setReload((n) => n + 1)} /></Card>
-          ) : (
-            <>
-              <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">Rekap {namaBulan(bulan)} · Kelas {kelasAktif?.nama_kelas}</h2>
-                  <p className="text-xs text-slate-500">
-                    {rekap ? `${rekap.hari_tercatat} hari absensi tercatat bulan ini` : "Memuat..."}
-                  </p>
-                </div>
-                {rekap?.data?.length > 0 && (
-                  <div className="flex gap-2">
-                    <Button variant="secondary" size="sm" icon={HiOutlineDocumentDownload} loading={exporting === "pdf"} onClick={() => doExport("pdf")}>PDF</Button>
-                    <Button variant="secondary" size="sm" icon={HiOutlineDocumentDownload} loading={exporting === "csv"} onClick={() => doExport("csv")}>Excel (CSV)</Button>
+          ) : tab === "rekap" ? (
+            rekapError ? (
+              <Card><ErrorState error={rekapError} onRetry={() => setReload((n) => n + 1)} /></Card>
+            ) : (
+              <>
+                <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">Rekap {namaBulan(bulan)} · Kelas {kelasAktif?.nama_kelas}</h2>
+                    <p className="text-xs text-slate-500">
+                      {rekap ? `${rekap.hari_tercatat} hari absensi tercatat bulan ini` : "Memuat..."}
+                    </p>
                   </div>
-                )}
-              </div>
-              <ResponsiveTable
-                columns={rekapCols}
-                rows={rekap?.data || []}
-                rowKey={(r) => r.id_siswa}
-                loading={rekapLoading}
-                empty={<EmptyState icon={HiOutlineClipboardCheck} title="Belum ada data" text="Belum ada siswa atau absensi pada bulan ini." />}
+                  {rekap?.data?.length > 0 && (
+                    <div className="flex gap-2">
+                      <Button variant="secondary" size="sm" icon={HiOutlineDocumentDownload} loading={exporting === "pdf"} onClick={() => doExport("pdf")}>PDF</Button>
+                      <Button variant="secondary" size="sm" icon={HiOutlineDocumentDownload} loading={exporting === "csv"} onClick={() => doExport("csv")}>Excel (CSV)</Button>
+                    </div>
+                  )}
+                </div>
+                <ResponsiveTable
+                  columns={rekapCols}
+                  rows={rekap?.data || []}
+                  rowKey={(r) => r.id_siswa}
+                  loading={rekapLoading}
+                  empty={<EmptyState icon={HiOutlineClipboardCheck} title="Belum ada data" text="Belum ada siswa atau absensi pada bulan ini." />}
+                />
+              </>
+            )
+          ) : izinError ? (
+            <Card><ErrorState error={izinError} onRetry={() => setReload((n) => n + 1)} /></Card>
+          ) : izinLoading && izinList.length === 0 ? (
+            <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
+          ) : izinList.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={HiOutlineDocumentText}
+                title="Belum ada pengajuan izin"
+                text="Pengajuan izin atau sakit dari orang tua di kelas ini akan tampil di sini."
               />
-            </>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {izinList.map((item) => {
+                const rentang = item.tanggal_selesai && item.tanggal_selesai !== item.tanggal_mulai
+                  ? `${fmtTanggal(item.tanggal_mulai)} – ${fmtTanggal(item.tanggal_selesai)}`
+                  : fmtTanggal(item.tanggal_mulai)
+                const pending = item.status === "menunggu"
+                return (
+                  <Card key={item.id} className="p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-base font-bold text-slate-900">{item.nama_siswa}</p>
+                        <p className="text-xs text-slate-500">
+                          {item.nisn ? `NISN ${item.nisn} · ` : ""}Kelas {item.nama_kelas || kelasAktif?.nama_kelas || "-"} · {rentang}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge color={item.jenis === "sakit" ? "amber" : "blue"}>
+                          {item.jenis === "sakit" ? "Sakit" : "Izin"}
+                        </Badge>
+                        <Badge color={item.status === "disetujui" ? "green" : item.status === "ditolak" ? "red" : "amber"}>
+                          {item.status === "disetujui" ? "Disetujui" : item.status === "ditolak" ? "Ditolak" : "Menunggu"}
+                        </Badge>
+                      </div>
+                    </div>
+
+                    <p className="mt-2.5 text-sm leading-relaxed text-slate-700">{item.alasan}</p>
+
+                    <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                      {item.ada_lampiran && (
+                        <button
+                          type="button"
+                          disabled={lampiranBusy === item.id}
+                          onClick={() => bukaLampiran(item)}
+                          className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline disabled:opacity-60"
+                        >
+                          <HiOutlinePaperClip className="h-3.5 w-3.5" aria-hidden="true" />
+                          {lampiranBusy === item.id ? "Membuka..." : (item.lampiran_nama || "Lihat lampiran")}
+                        </button>
+                      )}
+                      {item.nohp_ortu && (
+                        <WaButton
+                          label="Hubungi ortu"
+                          href={waPesan(item.nohp_ortu, `Yth. Orang tua/wali dari ${item.nama_siswa}, kami mengonfirmasi pengajuan ${item.jenis} tanggal ${rentang}.`)}
+                        />
+                      )}
+                      {item.dibuat && <span className="text-slate-400">Dikirim {item.dibuat}</span>}
+                    </div>
+
+                    {pending ? (
+                      <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
+                        <input
+                          type="text"
+                          maxLength={400}
+                          value={izinCatatan[item.id] || ""}
+                          onChange={(e) => setIzinCatatan((m) => ({ ...m, [item.id]: e.target.value }))}
+                          placeholder="Catatan verifikasi untuk orang tua (opsional)"
+                          aria-label={`Catatan verifikasi ${item.nama_siswa}`}
+                          className="input min-w-0 flex-1 py-1.5 text-sm"
+                        />
+                        <div className="flex shrink-0 gap-2">
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            icon={HiOutlineX}
+                            loading={izinBusy === item.id}
+                            onClick={() => handleVerifikasi(item.id, "ditolak")}
+                          >
+                            Tolak
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="success"
+                            icon={HiOutlineCheck}
+                            loading={izinBusy === item.id}
+                            onClick={() => handleVerifikasi(item.id, "disetujui")}
+                          >
+                            Setujui
+                          </Button>
+                        </div>
+                      </div>
+                    ) : item.catatan_verifikasi ? (
+                      <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                        <span className="font-semibold text-slate-700">Catatan{item.diverifikasi_oleh ? ` (${item.diverifikasi_oleh})` : ""}:</span>{" "}
+                        {item.catatan_verifikasi}
+                      </p>
+                    ) : null}
+                  </Card>
+                )
+              })}
+            </div>
           )}
+
+          <Modal open={!!lampiranPreview} onClose={tutupLampiran} title={lampiranPreview?.nama || "Lampiran Izin"}>
+            {lampiranPreview && (
+              <div className="space-y-3">
+                <img src={lampiranPreview.url} alt={lampiranPreview.nama || "Lampiran"} className="max-h-[70vh] w-full rounded-xl bg-slate-50 object-contain" />
+                <div className="flex justify-end">
+                  <a href={lampiranPreview.url} download={lampiranPreview.nama || "lampiran"} className="btn btn-secondary btn-sm">
+                    Unduh File
+                  </a>
+                </div>
+              </div>
+            )}
+          </Modal>
         </>
       )}
     </>

@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { FaEnvelope, FaMapMarkerAlt, FaPhone, FaWhatsapp } from "react-icons/fa"
+import { FaClock, FaEnvelope, FaFacebookF, FaInstagram, FaMapMarkerAlt, FaPhone, FaTiktok, FaWhatsapp, FaYoutube } from "react-icons/fa"
 import { getIdentitas, getProfil } from "../../lib/api"
 import { waLink } from "../../lib/format"
 import { useQuery } from "../../lib/hooks"
@@ -9,6 +9,17 @@ import { barisMisi } from "../../lib/profil"
 import PasangAplikasi from "../PasangAplikasi"
 
 const KOLOM = { 1: "md:grid-cols-1", 2: "md:grid-cols-2", 3: "md:grid-cols-3" }
+
+function safeHttpUrl(val) {
+  const s = String(val || "").trim()
+  if (!s) return ""
+  try {
+    const u = new URL(s)
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : ""
+  } catch {
+    return ""
+  }
+}
 
 export default function Footer({ initialIdentitas = null, initialProfil = null }) {
   const { data } = useQuery("/identitas", getIdentitas, { persist: true, initialData: initialIdentitas })
@@ -32,17 +43,40 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
     </div>
   )
 
+  const sosmed = [
+    { label: "Instagram", href: safeHttpUrl(data?.instagram), icon: FaInstagram, tone: "hover:bg-pink-50 hover:text-pink-600" },
+    { label: "YouTube", href: safeHttpUrl(data?.youtube), icon: FaYoutube, tone: "hover:bg-red-50 hover:text-red-600" },
+    { label: "Facebook", href: safeHttpUrl(data?.facebook), icon: FaFacebookF, tone: "hover:bg-blue-50 hover:text-blue-600" },
+    { label: "TikTok", href: safeHttpUrl(data?.tiktok), icon: FaTiktok, tone: "hover:bg-slate-200 hover:text-slate-900" },
+  ].filter((s) => s.href)
+
   const hubungi = (
     <div>
       <p className="mb-3 text-sm font-semibold text-slate-900">Hubungi Kami</p>
       <ul className="space-y-2.5 text-sm text-slate-600">
         {data?.alamat_sekolah && <li className="flex gap-2.5"><FaMapMarkerAlt className="mt-0.5 shrink-0 text-blue-600" />{data.alamat_sekolah}</li>}
+        {data?.jam_operasional && <li className="flex gap-2.5"><FaClock className="mt-0.5 shrink-0 text-blue-600" />{data.jam_operasional}</li>}
         {data?.email && <li className="flex gap-2.5"><FaEnvelope className="mt-0.5 shrink-0 text-blue-600" /><a className="break-all hover:text-blue-600" href={`mailto:${data.email}`}>{data.email}</a></li>}
         {data?.noponsel && <li className="flex gap-2.5"><FaPhone className="mt-0.5 shrink-0 text-blue-600" />{data.noponsel}</li>}
       </ul>
-      {wa && (
-        <a href={wa} target="_blank" rel="noreferrer" className="btn btn-success btn-sm mt-4"><FaWhatsapp /> Chat WhatsApp</a>
-      )}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {wa && (
+          <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-success btn-sm"><FaWhatsapp /> Chat WhatsApp</a>
+        )}
+        {sosmed.map((s) => (
+          <a
+            key={s.label}
+            href={s.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={s.label}
+            title={s.label}
+            className={`flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition ${s.tone}`}
+          >
+            <s.icon className="h-4 w-4" aria-hidden="true" />
+          </a>
+        ))}
+      </div>
       <div className="mt-5 border-t border-slate-100 pt-4">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Tautan Cepat</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
@@ -50,6 +84,7 @@ export default function Footer({ initialIdentitas = null, initialProfil = null }
           <Link href="/ekstrakurikuler#unduhan" className="text-slate-600 transition hover:text-blue-600">Unduhan PDF</Link>
           <Link href="/profil" className="text-slate-600 transition hover:text-blue-600">Profil &amp; Fasilitas</Link>
           <Link href="/ppdb" className="text-slate-600 transition hover:text-blue-600">PPDB Online</Link>
+          <Link href="/privasi" className="text-slate-600 transition hover:text-blue-600">Kebijakan Privasi</Link>
         </div>
       </div>
     </div>

@@ -27,6 +27,11 @@ function createInitialState() {
     noponsel: "081344195326",
     tahun_ajaran: "2027/2028",
     semester: "Semester 1",
+    jam_operasional: "Senin – Jumat, 07.00 – 14.00 WITA · Sabtu, 07.00 – 12.00 WITA",
+    instagram: "https://instagram.com",
+    youtube: "https://youtube.com",
+    facebook: "",
+    tiktok: "",
   }
 
   const latar = [{ id: 1, gambar: "1796952955_e68205.jpg", url: DEFAULT_LATAR_FOTO }]
@@ -524,6 +529,33 @@ function createInitialState() {
     bobot: { tugas: 30, uts: 30, uas: 40 },
     skala: { a: 85, b: 75, c: 65 },
     absensi: [],
+    pengajuanIzin: [
+      {
+        id: 1,
+        id_siswa: 1,
+        id_kelas: 3,
+        jenis: "sakit",
+        tanggal_mulai: isoDay(0),
+        tanggal_selesai: isoDay(1),
+        alasan: "Demam ringan, disarankan istirahat di rumah.",
+        lampiran_nama: "",
+        lampiran_mime: "",
+        lampiran_ukuran: 0,
+        _lampiranBytes: null,
+        status: "menunggu",
+        catatan_verifikasi: "",
+        diverifikasi_oleh: "",
+        dibuat: `${isoDay(0)} 07:15`,
+      },
+    ],
+    arsipNilai: [
+      { id_siswa: 1, tahun_ajaran: "2025/2026", semester: "Semester 1", nama_kelas: "1A", mapel: "Matematika", nilai: 79 },
+      { id_siswa: 1, tahun_ajaran: "2025/2026", semester: "Semester 1", nama_kelas: "1A", mapel: "Bahasa Indonesia", nilai: 82 },
+      { id_siswa: 1, tahun_ajaran: "2025/2026", semester: "Semester 1", nama_kelas: "1A", mapel: "IPA", nilai: 78 },
+      { id_siswa: 1, tahun_ajaran: "2025/2026", semester: "Semester 2", nama_kelas: "1A", mapel: "Matematika", nilai: 83 },
+      { id_siswa: 1, tahun_ajaran: "2025/2026", semester: "Semester 2", nama_kelas: "1A", mapel: "Bahasa Indonesia", nilai: 85 },
+      { id_siswa: 1, tahun_ajaran: "2025/2026", semester: "Semester 2", nama_kelas: "1A", mapel: "IPA", nilai: 81 },
+    ],
     catatanWali: [],
     admins: [{ id: 1, username: "arif" }, { id: 2, username: "admin" }],
     notifikasi: [],
@@ -777,6 +809,147 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
   if (method === "GET" && path === "/absensi") return { status: 200, data: db.absensi }
   if (method === "GET" && path === "/absensi/rekap") return { status: 200, data: [] }
   if (method === "GET" && path === "/absensi-saya") return { status: 200, data: { ringkasan: { hadir: 18, sakit: 1, izin: 0, alfa: 0 }, riwayat: [] } }
+
+  if (method === "GET" && path === "/izin-saya") {
+    const sid = user?.id || 1
+    const rows = (db.pengajuanIzin || [])
+      .filter((p) => p.id_siswa === sid)
+      .map(({ _lampiranBytes, ...rest }) => ({ ...rest, ada_lampiran: Boolean(_lampiranBytes || rest.lampiran_ukuran > 0) }))
+    return { status: 200, data: rows }
+  }
+  if (method === "POST" && path === "/izin-saya") {
+    const sid = user?.id || 1
+    const s = db.siswa.find((x) => x.id_siswa === sid) || db.siswa[0]
+    const jenis = field("jenis").toLowerCase()
+    const tm = field("tanggal_mulai")
+    const ts = field("tanggal_selesai") || tm
+    const alasan = field("alasan").trim()
+    if (jenis !== "izin" && jenis !== "sakit") return { status: 422, data: { message: "Pilih jenis pengajuan: izin atau sakit." } }
+    if (!tm || !alasan) return { status: 422, data: { message: "Tanggal mulai dan alasan wajib diisi." } }
+    const f = formData?.get("lampiran")
+    const hasFile = f && typeof f === "object" && "arrayBuffer" in f && f.size > 0
+    const bytes = hasFile ? Buffer.from(await f.arrayBuffer()) : null
+    const item = {
+      id: nextId(),
+      id_siswa: s.id_siswa,
+      id_kelas: s.id_kelas,
+      jenis,
+      tanggal_mulai: tm,
+      tanggal_selesai: ts,
+      alasan,
+      lampiran_nama: hasFile ? f.name : "",
+      lampiran_mime: hasFile ? f.type || "application/octet-stream" : "",
+      lampiran_ukuran: bytes ? bytes.length : 0,
+      _lampiranBytes: bytes,
+      status: "menunggu",
+      catatan_verifikasi: "",
+      diverifikasi_oleh: "",
+      dibuat: new Date().toISOString().slice(0, 16).replace("T", " "),
+    }
+    if (!db.pengajuanIzin) db.pengajuanIzin = []
+    db.pengajuanIzin.unshift(item)
+    return { status: 201, data: { message: `Pengajuan ${jenis} berhasil dikirim`, data: { id: item.id } } }
+  }
+  if (method === "GET" && path === "/izin") {
+    let rows = (db.pengajuanIzin || []).map(({ _lampiranBytes, ...rest }) => {
+      const s = db.siswa.find((x) => x.id_siswa === rest.id_siswa)
+      const k = db.kelas.find((x) => x.id_kelas === rest.id_kelas)
+      return {
+        ...rest,
+        nama_siswa: s?.nama_siswa || "-",
+        nisn: s?.nisn || "",
+        nohp_ortu: s?.nohp_ortu || "",
+        nama_kelas: k?.nama_kelas || s?.nama_kelas || "",
+        ada_lampiran: Boolean(_lampiranBytes || rest.lampiran_ukuran > 0),
+      }
+    })
+    if (query.kelas_id) rows = rows.filter((r) => String(r.id_kelas) === String(query.kelas_id))
+    if (query.status) rows = rows.filter((r) => r.status === query.status)
+    rows.sort((a, b) => (a.status === "menunggu" ? 0 : 1) - (b.status === "menunggu" ? 0 : 1) || b.id - a.id)
+    return { status: 200, data: rows }
+  }
+  if (method === "PUT" && /^\/izin\/\d+$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const item = (db.pengajuanIzin || []).find((p) => p.id === id)
+    if (!item) return { status: 404, data: { message: "Pengajuan tidak ditemukan" } }
+    const st = String(body?.status || "").toLowerCase()
+    if (st !== "disetujui" && st !== "ditolak") return { status: 422, data: { message: "Status harus disetujui atau ditolak." } }
+    item.status = st
+    item.catatan_verifikasi = String(body?.catatan || "").trim()
+    item.diverifikasi_oleh = user?.name || "Admin"
+    return { status: 200, data: { message: st === "disetujui" ? "Pengajuan disetujui & otomatis tercatat di absensi" : "Pengajuan ditolak" } }
+  }
+  if (method === "GET" && /^\/izin\/\d+\/lampiran$/.test(path)) {
+    const id = Number(path.split("/")[2])
+    const item = (db.pengajuanIzin || []).find((p) => p.id === id)
+    if (!item?._lampiranBytes) return { status: 404, data: { message: "Lampiran tidak ditemukan" } }
+    return { status: 200, raw: item._lampiranBytes, contentType: item.lampiran_mime || "application/octet-stream", filename: item.lampiran_nama || "lampiran" }
+  }
+  if (method === "GET" && path === "/riwayat-nilai-saya") {
+    const sid = user?.id || 1
+    const s = db.siswa.find((x) => x.id_siswa === sid) || db.siswa[0]
+    const groups = new Map()
+    for (const a of (db.arsipNilai || []).filter((x) => x.id_siswa === sid)) {
+      const key = `${a.tahun_ajaran}|${a.semester}`
+      if (!groups.has(key)) {
+        groups.set(key, {
+          key,
+          label: `${a.tahun_ajaran} ${String(a.semester).replace("Semester ", "Smt ")}`,
+          tahun_ajaran: a.tahun_ajaran,
+          semester: a.semester,
+          nama_kelas: a.nama_kelas,
+          aktif: false,
+          nilai: [],
+        })
+      }
+      groups.get(key).nilai.push({ mata_pelajaran: a.mapel, nilai: a.nilai })
+    }
+    const curNilai = db.nilai.filter((n) => n.id_siswa === sid).map((n) => ({ mata_pelajaran: n.mapel, nilai: n.nilai }))
+    if (curNilai.length > 0) {
+      const key = `${db.identitas.tahun_ajaran}|${db.identitas.semester}|aktif`
+      groups.set(key, {
+        key,
+        label: `${db.identitas.tahun_ajaran} ${String(db.identitas.semester).replace("Semester ", "Smt ")}`,
+        tahun_ajaran: db.identitas.tahun_ajaran,
+        semester: db.identitas.semester,
+        nama_kelas: s?.nama_kelas || "",
+        aktif: true,
+        nilai: curNilai,
+      })
+    }
+    const detail = [...groups.values()].map((g) => {
+      const avg = g.nilai.length ? Math.round((g.nilai.reduce((acc, x) => acc + x.nilai, 0) / g.nilai.length) * 10) / 10 : 0
+      return { ...g, rata_rata: avg }
+    })
+    const seri = detail.map(({ nilai, ...rest }) => ({ ...rest, jumlah_mapel: nilai.length }))
+    return { status: 200, data: { seri, detail } }
+  }
+  if (method === "GET" && path === "/guru/ringkasan") {
+    const isAdmin = user?.role === "admin"
+    const guruName = user?.name || ""
+    const waliKelas = isAdmin
+      ? db.kelas[0]
+      : db.kelas.find((k) => k.wali_kelas === guruName) || db.kelas[0]
+    const taught = isAdmin ? db.kelas : db.kelas.filter((k) => k.wali_kelas === guruName || db.jadwal.some((j) => j.kelas_id === k.id_kelas && j.guru_id === user?.id))
+    const targetIds = new Set((taught.length ? taught : waliKelas ? [waliKelas] : []).map((k) => k.id_kelas))
+    const siswaList = db.siswa.filter((s) => s.id_kelas === waliKelas?.id_kelas)
+    return {
+      status: 200,
+      data: {
+        jumlah_kelas: targetIds.size,
+        total_siswa: db.siswa.filter((s) => targetIds.has(s.id_kelas)).length,
+        izin_menunggu: (db.pengajuanIzin || []).filter((p) => p.status === "menunggu" && (isAdmin || targetIds.has(p.id_kelas))).length,
+        kelas_wali: waliKelas ? { ...waliKelas, is_wali: isAdmin || waliKelas.wali_kelas === guruName } : null,
+        siswa_wali: siswaList.map((s) => ({
+          id_siswa: s.id_siswa,
+          nama_siswa: s.nama_siswa,
+          nisn: s.nisn,
+          nohp_ortu: s.nohp_ortu,
+          foto_url: s.foto_url,
+        })),
+      },
+    }
+  }
   if (method === "GET" && path === "/bobot-nilai") return { status: 200, data: db.bobot }
   if (method === "GET" && path === "/akademik") {
     return { status: 200, data: { tahun_ajaran: db.identitas.tahun_ajaran, semester: db.identitas.semester, skala: db.skala } }

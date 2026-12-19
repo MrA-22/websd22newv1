@@ -190,6 +190,15 @@ export const updateDokumen = (id, formData) => post(`/dokumen/${id}`, formData, 
 export const deleteDokumen = (id) => del(`/dokumen/${id}`).then(afterWrite("/dokumen", "/dashboard"))
 export const unduhDokumenUrl = (id) => `${API_URL}/dokumen/${id}/unduh`
 
+// ===== Pengajuan Izin/Sakit Online, Riwayat Nilai & Ringkasan Guru =====
+export const getIzinSaya = () => get("/izin-saya", { ttl: 0, force: true })
+export const ajukanIzin = (payload) => post("/izin-saya", payload, { timeout: 60000 }).then(afterWrite("/izin-saya", "/izin", "/guru/ringkasan"))
+export const getIzinList = (query) => get("/izin", { query, ttl: 0, force: true })
+export const verifikasiIzin = (id, data) => put(`/izin/${id}`, data).then(afterWrite("/izin", "/absensi", "/guru/ringkasan"))
+export const ambilLampiranIzin = (id) => ambilBlob(`/izin/${id}/lampiran`)
+export const getRiwayatNilaiSaya = () => get("/riwayat-nilai-saya", { ttl: 30000 })
+export const getGuruRingkasan = () => get("/guru/ringkasan", { ttl: 15000 })
+
 export async function unduhEkspor(jenis, query) {
   const qs = query ? new URLSearchParams(Object.entries(query).filter(([, v]) => v != null && v !== "")).toString() : ""
   const { blob, nama } = await ambilBlob(`/ekspor/${jenis}${qs ? `?${qs}` : ""}`)

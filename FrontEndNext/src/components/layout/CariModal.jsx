@@ -16,6 +16,7 @@ const HALAMAN = [
   { label: "PPDB Online", to: "/ppdb", kata: "ppdb pendaftaran siswa baru daftar status" },
   { label: "Profil Sekolah", to: "/profil", kata: "profil visi misi prestasi fasilitas sejarah" },
   { label: "Kontak", to: "/contact", kata: "kontak alamat telepon whatsapp hubungi" },
+  { label: "Kebijakan Privasi", to: "/privasi", kata: "privasi kebijakan data ppdb keamanan akta kk" },
   { label: "Masuk Orang Tua", to: "/loginorangtua", kata: "login masuk orang tua portal nilai kehadiran rapor" },
   { label: "Masuk Admin / Guru", to: "/loginadmin", kata: "login masuk admin guru" },
 ]

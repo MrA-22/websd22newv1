@@ -26,6 +26,7 @@ export default function LatarSekolah() {
       setForm({
         nama_sekolah: d.nama_sekolah || "", nuptk: d.nuptkkp ? String(d.nuptkkp) : "", tahun_ajaran: d.tahun_ajaran || "",
         semester: d.semester || "Semester 1", alamat_sekolah: d.alamat_sekolah || "", email: d.email || "", noponsel: d.noponsel || "",
+        jam_operasional: d.jam_operasional || "", instagram: d.instagram || "", youtube: d.youtube || "", facebook: d.facebook || "", tiktok: d.tiktok || "",
       })
     }
   }, [identitas.data]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -88,6 +89,22 @@ export default function LatarSekolah() {
                 <Input label="No. ponsel / WhatsApp" type="tel" inputMode="tel" value={form.noponsel} onChange={set("noponsel")} error={errors.noponsel} />
               </div>
               <Textarea label="Alamat sekolah" required rows={3} value={form.alamat_sekolah} onChange={set("alamat_sekolah")} error={errors.alamat_sekolah} />
+              <Input
+                label="Jam operasional / layanan TU"
+                placeholder="Senin–Jumat, 07.00–14.00 WITA"
+                value={form.jam_operasional}
+                onChange={set("jam_operasional")}
+                error={errors.jam_operasional}
+              />
+              <div className="border-t border-slate-100 pt-4">
+                <p className="mb-3 text-sm font-semibold text-slate-800">Media Sosial Resmi <span className="font-normal text-slate-400">(opsional, awali dengan https://)</span></p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Input label="Instagram" type="url" placeholder="https://instagram.com/..." value={form.instagram} onChange={set("instagram")} error={errors.instagram} />
+                  <Input label="YouTube" type="url" placeholder="https://youtube.com/@..." value={form.youtube} onChange={set("youtube")} error={errors.youtube} />
+                  <Input label="Facebook" type="url" placeholder="https://facebook.com/..." value={form.facebook} onChange={set("facebook")} error={errors.facebook} />
+                  <Input label="TikTok" type="url" placeholder="https://tiktok.com/@..." value={form.tiktok} onChange={set("tiktok")} error={errors.tiktok} />
+                </div>
+              </div>
               <div className="flex justify-end"><Button type="submit" loading={saving}>Simpan Identitas</Button></div>
             </form>
           )}

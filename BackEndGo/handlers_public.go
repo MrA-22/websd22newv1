@@ -86,7 +86,16 @@ func (a *App) beranda(w http.ResponseWriter, r *http.Request) {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
-			identitas = M{"nama_sekolah": n, "alamat_sekolah": al, "email": em, "noponsel": hp, "namakp_sekolah": kp, "tahun_ajaran": ta, "semester": sm}
+			extra, _ := a.ambilPengaturan(ctx, "identitas_jam", "identitas_instagram", "identitas_youtube", "identitas_facebook", "identitas_tiktok")
+			identitas = M{
+				"nama_sekolah": n, "alamat_sekolah": al, "email": em, "noponsel": hp,
+				"namakp_sekolah": kp, "tahun_ajaran": ta, "semester": sm,
+				"jam_operasional": extra["identitas_jam"],
+				"instagram":       extra["identitas_instagram"],
+				"youtube":         extra["identitas_youtube"],
+				"facebook":        extra["identitas_facebook"],
+				"tiktok":          extra["identitas_tiktok"],
+			}
 			return err
 		})
 
@@ -184,11 +193,26 @@ func (a *App) identitasGet(w http.ResponseWriter, r *http.Request) {
 		err := a.db.QueryRowContext(r.Context(), `SELECT id, COALESCE(nama_sekolah,''), COALESCE(namakp_sekolah,''), COALESCE(nuptkkp::text,''),
 			COALESCE(alamat_sekolah,''), COALESCE(email,''), COALESCE(noponsel,''), COALESCE(tahun_ajaran,''), COALESCE(semester,'')
 			FROM identitas_sekolah ORDER BY id LIMIT 1`).Scan(&id, &n, &kp, &nup, &al, &em, &hp, &ta, &sm)
+		extra, _ := a.ambilPengaturan(r.Context(), "identitas_jam", "identitas_instagram", "identitas_youtube", "identitas_facebook", "identitas_tiktok")
 		if errors.Is(err, sql.ErrNoRows) {
-			return M{"nama_sekolah": "", "alamat_sekolah": "", "email": "", "noponsel": ""}, nil
+			return M{
+				"nama_sekolah": "", "alamat_sekolah": "", "email": "", "noponsel": "",
+				"jam_operasional": extra["identitas_jam"],
+				"instagram":       extra["identitas_instagram"],
+				"youtube":         extra["identitas_youtube"],
+				"facebook":        extra["identitas_facebook"],
+				"tiktok":          extra["identitas_tiktok"],
+			}, nil
 		}
-		return M{"id": id, "nama_sekolah": n, "namakp_sekolah": kp, "nuptkkp": nup, "alamat_sekolah": al, "email": em,
-			"noponsel": hp, "tahun_ajaran": ta, "semester": sm}, err
+		return M{
+			"id": id, "nama_sekolah": n, "namakp_sekolah": kp, "nuptkkp": nup, "alamat_sekolah": al, "email": em,
+			"noponsel": hp, "tahun_ajaran": ta, "semester": sm,
+			"jam_operasional": extra["identitas_jam"],
+			"instagram":       extra["identitas_instagram"],
+			"youtube":         extra["identitas_youtube"],
+			"facebook":        extra["identitas_facebook"],
+			"tiktok":          extra["identitas_tiktok"],
+		}, err
 	})
 	if err != nil {
 		serverError(w, err)
@@ -197,15 +221,28 @@ func (a *App) identitasGet(w http.ResponseWriter, r *http.Request) {
 	writeRaw(w, http.StatusOK, data)
 }
 
+func validSocialURL(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return true
+	}
+	return strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://")
+}
+
 func (a *App) identitasUpdate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		NamaSekolah   string `json:"nama_sekolah"`
-		NUPTK         string `json:"nuptk"`
-		AlamatSekolah string `json:"alamat_sekolah"`
-		Email         string `json:"email"`
-		NoPonsel      string `json:"noponsel"`
-		TahunAjaran   string `json:"tahun_ajaran"`
-		Semester      string `json:"semester"`
+		NamaSekolah    string `json:"nama_sekolah"`
+		NUPTK          string `json:"nuptk"`
+		AlamatSekolah  string `json:"alamat_sekolah"`
+		Email          string `json:"email"`
+		NoPonsel       string `json:"noponsel"`
+		TahunAjaran    string `json:"tahun_ajaran"`
+		Semester       string `json:"semester"`
+		JamOperasional string `json:"jam_operasional"`
+		Instagram      string `json:"instagram"`
+		YouTube        string `json:"youtube"`
+		Facebook       string `json:"facebook"`
+		TikTok         string `json:"tiktok"`
 	}
 	if err := decodeJSON(r, &in); err != nil {
 		fail(w, http.StatusBadRequest, "Permintaan tidak valid.")
@@ -222,6 +259,18 @@ func (a *App) identitasUpdate(w http.ResponseWriter, r *http.Request) {
 	v.max("nama_sekolah", "Nama sekolah", nama, 255)
 	v.max("noponsel", "No. ponsel", in.NoPonsel, 20)
 	v.email("email", "Email", email)
+	jam := stripTags(in.JamOperasional)
+	ig := strings.TrimSpace(in.Instagram)
+	yt := strings.TrimSpace(in.YouTube)
+	fb := strings.TrimSpace(in.Facebook)
+	tt := strings.TrimSpace(in.TikTok)
+	v.max("jam_operasional", "Jam operasional", jam, 160)
+	for field, val := range map[string]string{"instagram": ig, "youtube": yt, "facebook": fb, "tiktok": tt} {
+		v.max(field, field, val, 255)
+		if !validSocialURL(val) {
+			v.add(field, "Tautan harus diawali https:// atau http://")
+		}
+	}
 	if v.bad() {
 		v.respond(w)
 		return
@@ -269,6 +318,19 @@ func (a *App) identitasUpdate(w http.ResponseWriter, r *http.Request) {
 	if err = tx.Commit(); err != nil {
 		serverError(w, err)
 		return
+	}
+
+	for k, val := range map[string]string{
+		"identitas_jam":       jam,
+		"identitas_instagram": ig,
+		"identitas_youtube":   yt,
+		"identitas_facebook":  fb,
+		"identitas_tiktok":    tt,
+	} {
+		if err := a.setPengaturan(r.Context(), k, val); err != nil {
+			serverError(w, err)
+			return
+		}
 	}
 
 	a.cache.Flush("identitas", "guru")
