@@ -1,0 +1,11 @@
+{
+  "name": "host-monitor-langganan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Panel Host / Developer terpisah untuk memantau dan mengawasi masa aktif langganan sekolah",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs"
+  }
+}

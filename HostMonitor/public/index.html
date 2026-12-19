@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HostMonitor — Pengawasan Langganan Sekolah</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --emerald: #059669;
+      --amber: #d97706;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    .container { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 14px; border-radius: 10px; border: 1px solid transparent; font-size: 13px; font-weight: 600; cursor: pointer; transition: .15s; text-decoration: none; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: #f1f5f9; }
+    .btn-danger { background: #fef2f2; color: var(--red); border-color: #fecaca; }
+    .btn-danger:hover:not(:disabled) { background: #fee2e2; }
+    .btn-success { background: #ecfdf5; color: var(--emerald); border-color: #a7f3d0; }
+    .btn-success:hover:not(:disabled) { background: #d1fae5; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .input, select, textarea { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 13px; background: #fff; color: var(--text); outline: none; }
+    .input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .b-green { background: #ecfdf5; color: #047857; }
+    .b-amber { background: #fffbeb; color: #b45309; }
+    .b-red { background: #fef2f2; color: #b91c1c; }
+    .b-slate { background: #f1f5f9; color: #475569; }
+    .b-blue { background: #eff6ff; color: #1d4ed8; }
+    .topbar { background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+    .topbar-inner { max-width: 1280px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .kpi { padding: 16px; }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; color: var(--muted); }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #f8fafc; padding: 11px 14px; border-bottom: 1px solid var(--border); }
+    td { padding: 12px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal { background: #fff; border-radius: 18px; width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: #fff; z-index: 2; }
+    .modal-body { padding: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .warn-box { padding: 12px 16px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 13px; margin-bottom: 16px; }
+    .toast { position: fixed; right: 16px; bottom: 16px; z-index: 100; padding: 11px 16px; border-radius: 12px; color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,.2); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="login-view" class="container" style="max-width:420px; padding-top: 70px;">
+    <div class="card" style="padding: 28px;">
+      <div style="margin-bottom: 18px;">
+        <span class="badge b-blue">HOST / DEVELOPER PORTAL</span>
+        <h1 style="margin: 10px 0 4px; font-size: 22px;">HostMonitor Langganan</h1>
+        <p style="margin: 0; font-size: 13px; color: var(--muted);">Pantau masa aktif, perpanjang lisensi, dan kendalikan akses seluruh sekolah klien dari satu tempat.</p>
+      </div>
+      <div id="default-pass-note" class="warn-box hidden">
+        Anda masih memakai sandi bawaan (<code>dev12345</code>). Segera set <code>HOST_ADMIN_PASSWORD</code> di <code>.env</code> sebelum di-deploy.
+      </div>
+      <form id="login-form" style="display:grid; gap:12px;">
+        <div class="field">
+          <label for="login-user">Username Developer</label>
+          <input id="login-user" class="input" value="developer" required />
+        </div>
+        <div class="field">
+          <label for="login-pass">Sandi</label>
+          <input id="login-pass" type="password" class="input" placeholder="Masukkan sandi" required />
+        </div>
+        <p id="login-err" style="margin:0; color:var(--red); font-size:12px;" class="hidden"></p>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Masuk Panel Host</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <strong style="font-size:16px;">HostMonitor Langganan</strong>
+          <span style="font-size:12px; color:var(--muted); margin-left:8px;">Panel Pengawasan Developer</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <button id="btn-sync-all" class="btn btn-secondary btn-sm">Sinkronkan Semua</button>
+          <a href="/api/export/csv" class="btn btn-secondary btn-sm">Ekspor CSV</a>
+          <button id="btn-add-tenant" class="btn btn-primary btn-sm">+ Tambah Sekolah</button>
+          <button id="btn-logout" class="btn btn-danger btn-sm">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="app-default-pass-warn" class="warn-box hidden">
+        <strong>Keamanan:</strong> <code>HOST_ADMIN_PASSWORD</code> belum diatur di environment. Atur di <code>HostMonitor/.env</code> saat dipublikasikan.
+      </div>
+
+      <section class="kpis" id="kpi-grid"></section>
+
+      <div class="card" style="padding:14px; margin-bottom:16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;">
+        <input id="search-input" class="input" style="max-width:320px;" placeholder="Cari nama sekolah, kode lisensi, atau domain..." />
+        <div style="display:flex; flex-wrap:wrap; gap:6px;" id="filter-pills"></div>
+      </div>
+
+      <div class="card" style="overflow:hidden;">
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Sekolah &amp; API</th>
+                <th>Paket &amp; Nilai/Thn</th>
+                <th>Masa Aktif</th>
+                <th>Status</th>
+                <th>Statistik Server</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tenant-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Tambah / Edit Sekolah -->
+  <div id="modal-tenant" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <strong id="modal-tenant-title">Tambah Sekolah Klien</strong>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-tenant')">Tutup</button>
+      </div>
+      <form id="form-tenant" class="modal-body" style="display:grid; gap:12px;">
+        <input type="hidden" id="t-id" />
+        <div class="grid-2">
+          <div class="field"><label>Nama Sekolah *</label><input id="t-nama" class="input" required placeholder="SDN 22 Parepare" /></div>
+          <div class="field"><label>Paket</label><input id="t-paket" class="input" value="Tahunan" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>URL API Backend *</label><input id="t-api" class="input" required placeholder="https://datasisdemo.mrapro.site/api" /></div>
+          <div class="field"><label>Domain Website Publik</label><input id="t-domain" class="input" placeholder="https://websisdemo.mrapro.site" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>HOST_MONITOR_KEY *</label><input id="t-key" class="input" placeholder="Isi sesuai env HOST_MONITOR_KEY sekolah" /></div>
+          <div class="field"><label>Harga Langganan / Tahun (Rp)</label><input id="t-harga" type="number" class="input" value="3500000" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Nama PIC Sekolah</label><input id="t-pic" class="input" placeholder="Kepala Sekolah / Operator" /></div>
+          <div class="field"><label>WhatsApp PIC</label><input id="t-wa" class="input" placeholder="0812xxxxxxxx" /></div>
+        </div>
+        <div class="field"><label>Catatan Internal Developer</label><textarea id="t-catatan" rows="2"></textarea></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-tenant')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan &amp; Sinkronkan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Kelola & Perpanjang Langganan -->
+  <div id="modal-manage" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:740px;">
+      <div class="modal-head">
+        <strong id="m-title">Kelola Langganan Sekolah</strong>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-manage')">Tutup</button>
+      </div>
+      <div class="modal-body" id="m-body" style="display:grid; gap:18px;"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const state = { tenants: [], summary: {}, filter: "semua", q: "", activeId: null };
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const rp = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
+
+    function toast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.background = isErr ? "#dc2626" : "#0f172a";
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { Accept: "application/json", ...(opts.body ? { "Content-Type": "application/json" } : {}) },
+        ...opts,
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message || `Error HTTP ${res.status}`);
+      return json;
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove("hidden"); }
+    function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+    window.closeModal = closeModal;
+
+    function statusBadge(t) {
+      if (t.online === false) return `<span class="badge b-red">Offline</span>`;
+      const st = t.snapshot?.langganan?.status_efektif;
+      if (st === "aktif") return `<span class="badge b-green">Aktif</span>`;
+      if (st === "segera_berakhir") return `<span class="badge b-amber">Segera Berakhir</span>`;
+      if (st === "masa_tenggang") return `<span class="badge b-red">Masa Tenggang</span>`;
+      if (st === "terkunci") return `<span class="badge b-red">Terkunci</span>`;
+      return `<span class="badge b-slate">Belum Sinkron</span>`;
+    }
+
+    function renderKpis() {
+      const s = state.summary || {};
+      const items = [
+        { label: "Total Sekolah", val: s.total || 0, color: "#0f172a" },
+        { label: "Aktif Normal", val: s.aktif || 0, color: "var(--emerald)" },
+        { label: "Perlu Perpanjangan", val: (s.segeraBerakhir || 0) + (s.masaTenggang || 0), color: "var(--amber)" },
+        { label: "Terkunci / Offline", val: (s.terkunci || 0) + (s.offline || 0), color: "var(--red)" },
+        { label: "Estimasi ARR / Tahun", val: rp(s.pendapatanTahunan || 0), color: "var(--primary)" },
+      ];
+      document.getElementById("kpi-grid").innerHTML = items.map((k) => `
+        <div class="card kpi">
+          <div class="kpi-label">${esc(k.label)}</div>
+          <div class="kpi-val" style="color:${k.color};">${esc(k.val)}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderFilters() {
+      const opts = [
+        ["semua", "Semua"],
+        ["aktif", "Aktif"],
+        ["segera_berakhir", "Segera Berakhir"],
+        ["masa_tenggang", "Masa Tenggang"],
+        ["terkunci", "Terkunci"],
+        ["offline", "Offline"],
+      ];
+      document.getElementById("filter-pills").innerHTML = opts.map(([k, l]) => `
+        <button type="button" class="btn btn-sm ${state.filter === k ? "btn-primary" : "btn-secondary"}" onclick="setFilter('${k}')">${esc(l)}</button>
+      `).join("");
+    }
+    window.setFilter = (f) => { state.filter = f; renderFilters(); renderTable(); };
+
+    function renderTable() {
+      const q = state.q.toLowerCase();
+      const rows = state.tenants.filter((t) => {
+        const st = t.snapshot?.langganan?.status_efektif;
+        if (state.filter === "offline" && t.online !== false) return false;
+        if (state.filter !== "semua" && state.filter !== "offline" && st !== state.filter) return false;
+        if (!q) return true;
+        return [t.nama, t.domainWeb, t.apiUrl, t.snapshot?.langganan?.kode_lisensi, t.picNama].some((v) => String(v || "").toLowerCase().includes(q));
+      });
+
+      const tbody = document.getElementById("tenant-tbody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:40px; color:var(--muted);">Tidak ada sekolah yang cocok.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((t) => {
+        const l = t.snapshot?.langganan;
+        const st = t.snapshot?.statistik;
+        const sis = t.snapshot?.sistem;
+        const sisaText = l ? (l.sisa_hari >= 0 ? `Sisa ${l.sisa_hari} hari` : `Lewat ${l.lewat_hari} hari`) : "-";
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:700; color:#0f172a;">${esc(t.nama)}</div>
+              <div style="font-size:11px; color:var(--muted); margin-top:2px;">${esc(t.domainWeb || t.apiUrl)}</div>
+              ${l?.kode_lisensi ? `<code style="font-size:11px; color:#2563eb;">${esc(l.kode_lisensi)}</code>` : ""}
+              ${t.lastError ? `<div style="font-size:11px; color:var(--red); margin-top:3px;">${esc(t.lastError)}</div>` : ""}
+            </td>
+            <td>
+              <div style="font-weight:600;">${esc(l?.paket || t.paket || "Tahunan")}</div>
+              <div style="font-size:12px; color:var(--muted);">${esc(rp(t.hargaTahunan))}/thn</div>
+            </td>
+            <td>
+              <div style="font-weight:600;">${esc(l?.tanggal_berakhir || "-")}</div>
+              <div style="font-size:12px; color:var(--muted);">${esc(sisaText)}</div>
+            </td>
+            <td>${statusBadge(t)}</td>
+            <td>
+              ${st ? `
+                <div style="font-size:12px;">${esc(st.siswa)} siswa · ${esc(st.guru)} guru</div>
+                <div style="font-size:11px; color:var(--muted);">DB: ${sis?.database_ok ? "OK" : "Error"} · Galat 24j: ${esc(sis?.error_24j ?? 0)}</div>
+              ` : `<span style="font-size:12px; color:var(--muted);">Klik Sinkronkan</span>`}
+            </td>
+            <td>
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                <button class="btn btn-primary btn-sm" onclick="openManage('${esc(t.id)}')">Kelola</button>
+                <button class="btn btn-secondary btn-sm" onclick="syncTenant('${esc(t.id)}')">Sinkron</button>
+                <button class="btn btn-secondary btn-sm" onclick="editTenant('${esc(t.id)}')">Edit</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function loadTenants() {
+      const data = await api("/api/tenants");
+      state.tenants = data.tenants || [];
+      state.summary = data.summary || {};
+      renderKpis();
+      renderFilters();
+      renderTable();
+      if (state.activeId && !document.getElementById("modal-manage").classList.contains("hidden")) {
+        renderManageBody(state.activeId);
+      }
+    }
+
+    window.syncTenant = async (id) => {
+      try {
+        await api(`/api/tenants/${id}/sync`, { method: "POST" });
+        toast("Sinkronisasi berhasil");
+        await loadTenants();
+      } catch (e) {
+        toast(e.message, true);
+        await loadTenants();
+      }
+    };
+
+    window.editTenant = (id) => {
+      const t = state.tenants.find((x) => x.id === id);
+      if (!t) return;
+      document.getElementById("modal-tenant-title").textContent = "Edit Data Sekolah Klien";
+      document.getElementById("t-id").value = t.id;
+      document.getElementById("t-nama").value = t.nama || "";
+      document.getElementById("t-paket").value = t.paket || "Tahunan";
+      document.getElementById("t-api").value = t.apiUrl || "";
+      document.getElementById("t-domain").value = t.domainWeb || "";
+      document.getElementById("t-key").value = "";
+      document.getElementById("t-key").placeholder = t.hasHostKey ? "Kosongkan jika tidak mengubah Host Key" : "Masukkan HOST_MONITOR_KEY";
+      document.getElementById("t-harga").value = t.hargaTahunan || 0;
+      document.getElementById("t-pic").value = t.picNama || "";
+      document.getElementById("t-wa").value = t.picWa || "";
+      document.getElementById("t-catatan").value = t.catatan || "";
+      openModal("modal-tenant");
+    };
+
+    function renderManageBody(id) {
+      const t = state.tenants.find((x) => x.id === id);
+      if (!t) return;
+      state.activeId = id;
+      const l = t.snapshot?.langganan || {};
+      const riwayat = t.snapshot?.riwayat || [];
+      const bayar = t.pembayaran || [];
+      const isLocked = l.status_manual === "terkunci" || l.status_efektif === "terkunci";
+
+      const digits = String(t.picWa || "").replace(/[^0-9]/g, "");
+      const intl = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
+      const waMsg = encodeURIComponent(
+        `Yth. ${t.picNama || "Admin"} ${t.nama},\nPengingat masa aktif website sekolah (${l.kode_lisensi || "-"}) paket ${l.paket || t.paket} akan berakhir pada ${l.tanggal_berakhir || "-"}.\nMohon konfirmasi perpanjangan tahunan sebesar ${rp(t.hargaTahunan)}. Terima kasih.`
+      );
+      const waUrl = intl ? `https://wa.me/${intl}?text=${waMsg}` : "";
+
+      document.getElementById("m-title").textContent = `Kelola: ${t.nama}`;
+      document.getElementById("m-body").innerHTML = `
+        <div class="card" style="padding:14px; background:#f8fafc;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; align-items:center;">
+            <div>
+              <div style="font-size:12px; color:var(--muted);">Status Saat Ini · Kode <code>${esc(l.kode_lisensi || "-")}</code></div>
+              <div style="font-size:16px; font-weight:800; margin-top:2px;">Berakhir: ${esc(l.tanggal_berakhir || "-")} (${l.sisa_hari != null ? (l.sisa_hari >= 0 ? l.sisa_hari + " hari lagi" : "lewat " + l.lewat_hari + " hari") : "belum sinkron"})</div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${statusBadge(t)}
+              ${isLocked
+                ? `<button class="btn btn-success btn-sm" onclick="toggleLock('${esc(t.id)}','aktif')">Buka Kunci</button>`
+                : `<button class="btn btn-danger btn-sm" onclick="toggleLock('${esc(t.id)}','terkunci')">Kunci Akses</button>`}
+              ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Kirim Pengingat WA</a>` : ""}
+            </div>
+          </div>
+        </div>
+
+        <form onsubmit="submitRenew(event, '${esc(t.id)}')" class="card" style="padding:16px; display:grid; gap:10px;">
+          <strong style="font-size:14px;">Perpanjang Masa Aktif &amp; Catat Pembayaran</strong>
+          <div class="grid-2">
+            <div class="field">
+              <label>Tambah Durasi</label>
+              <select id="r-bulan" class="input">
+                <option value="12">+1 Tahun (12 Bulan)</option>
+                <option value="6">+6 Bulan</option>
+                <option value="3">+3 Bulan</option>
+                <option value="1">+1 Bulan</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Nominal Pembayaran (Rp)</label>
+              <input id="r-nominal" type="number" class="input" value="${esc(t.hargaTahunan || 0)}" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Metode</label><input id="r-metode" class="input" value="Transfer Bank" /></div>
+            <div class="field"><label>Catatan Perpanjangan</label><input id="r-catatan" class="input" placeholder="Perpanjangan tahunan 2027" /></div>
+          </div>
+          <button type="submit" class="btn btn-primary">Perpanjang Sekarang (Otomatis Buka Kunci)</button>
+        </form>
+
+        <form onsubmit="submitConfig(event, '${esc(t.id)}')" class="card" style="padding:16px; display:grid; gap:10px;">
+          <strong style="font-size:14px;">Atur Tanggal &amp; Konfigurasi Langganan di Server Sekolah</strong>
+          <div class="grid-2">
+            <div class="field"><label>Paket</label><input id="c-paket" class="input" value="${esc(l.paket || t.paket || "Tahunan")}" /></div>
+            <div class="field"><label>Tanggal Berakhir (YYYY-MM-DD)</label><input id="c-akhir" type="date" class="input" value="${esc(l.tanggal_berakhir || "")}" /></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Masa Tenggang (Hari)</label><input id="c-tenggang" type="number" class="input" value="${esc(l.masa_tenggang_hari ?? 7)}" /></div>
+            <div class="field"><label>Pengingat Admin (H-...)</label><input id="c-pengingat" type="number" class="input" value="${esc(l.pengingat_hari ?? 30)}" /></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Kontak Host / WA Pengelola</label><input id="c-kontak" class="input" value="${esc(l.kontak_host || "")}" /></div>
+            <div class="field"><label>Catatan di Panel Admin Sekolah</label><input id="c-catatan" class="input" value="${esc(l.catatan || "")}" /></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; gap:8px;">
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeTenant('${esc(t.id)}')">Hapus dari HostMonitor</button>
+            <button type="submit" class="btn btn-secondary">Simpan Konfigurasi</button>
+          </div>
+        </form>
+
+        <div class="grid-2">
+          <div class="card" style="padding:14px;">
+            <strong style="font-size:13px;">Riwayat Pembayaran (Host)</strong>
+            <div style="margin-top:8px; font-size:12px; display:grid; gap:6px;">
+              ${bayar.length ? bayar.map((b) => `<div style="border-bottom:1px solid #f1f5f9; padding-bottom:6px;"><b>${esc(rp(b.nominal))}</b> · ${esc(b.durasi)}<br><span style="color:var(--muted);">${esc(b.tanggal)} · ${esc(b.metode)}</span></div>`).join("") : `<span style="color:var(--muted);">Belum ada catatan pembayaran.</span>`}
+            </div>
+          </div>
+          <div class="card" style="padding:14px;">
+            <strong style="font-size:13px;">Log Lisensi Server Sekolah</strong>
+            <div style="margin-top:8px; font-size:12px; display:grid; gap:6px;">
+              ${riwayat.length ? riwayat.slice(0, 6).map((r) => `<div style="border-bottom:1px solid #f1f5f9; padding-bottom:6px;"><b>${esc(r.aksi)}</b> → ${esc(r.berakhir_sesudah || "-")}<br><span style="color:var(--muted);">${esc(r.catatan || r.oleh)}</span></div>`).join("") : `<span style="color:var(--muted);">Belum ada log dari server sekolah.</span>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.openManage = (id) => { renderManageBody(id); openModal("modal-manage"); };
+
+    window.toggleLock = async (id, nextStatus) => {
+      try {
+        await api(`/api/tenants/${id}/langganan`, {
+          method: "PUT",
+          body: { status: nextStatus, catatan: nextStatus === "terkunci" ? "Akses dikunci oleh Host / Developer" : "Akses dibuka kembali oleh Host / Developer" },
+        });
+        toast(nextStatus === "terkunci" ? "Akses sekolah dikunci" : "Kunci akses sekolah dibuka");
+        await loadTenants();
+      } catch (e) { toast(e.message, true); }
+    };
+
+    window.submitRenew = async (e, id) => {
+      e.preventDefault();
+      try {
+        await api(`/api/tenants/${id}/perpanjang`, {
+          method: "POST",
+          body: {
+            bulan: Number(document.getElementById("r-bulan").value),
+            nominal: Number(document.getElementById("r-nominal").value),
+            metode: document.getElementById("r-metode").value,
+            catatan: document.getElementById("r-catatan").value,
+            catatPembayaran: true,
+          },
+        });
+        toast("Masa aktif berhasil diperpanjang");
+        await loadTenants();
+      } catch (err) { toast(err.message, true); }
+    };
+
+    window.submitConfig = async (e, id) => {
+      e.preventDefault();
+      try {
+        await api(`/api/tenants/${id}/langganan`, {
+          method: "PUT",
+          body: {
+            paket: document.getElementById("c-paket").value,
+            tanggal_berakhir: document.getElementById("c-akhir").value,
+            masa_tenggang_hari: Number(document.getElementById("c-tenggang").value),
+            pengingat_hari: Number(document.getElementById("c-pengingat").value),
+            kontak_host: document.getElementById("c-kontak").value,
+            catatan: document.getElementById("c-catatan").value,
+          },
+        });
+        toast("Konfigurasi langganan disimpan");
+        await loadTenants();
+      } catch (err) { toast(err.message, true); }
+    };
+
+    window.removeTenant = async (id) => {
+      if (!confirm("Hapus sekolah ini dari daftar HostMonitor?")) return;
+      try {
+        await api(`/api/tenants/${id}`, { method: "DELETE" });
+        closeModal("modal-manage");
+        toast("Sekolah dihapus dari daftar");
+        await loadTenants();
+      } catch (err) { toast(err.message, true); }
+    };
+
+    document.getElementById("btn-add-tenant").onclick = () => {
+      document.getElementById("modal-tenant-title").textContent = "Tambah Sekolah Klien";
+      document.getElementById("form-tenant").reset();
+      document.getElementById("t-id").value = "";
+      document.getElementById("t-paket").value = "Tahunan";
+      document.getElementById("t-harga").value = "3500000";
+      document.getElementById("t-key").placeholder = "Isi sesuai env HOST_MONITOR_KEY sekolah";
+      openModal("modal-tenant");
+    };
+
+    document.getElementById("form-tenant").onsubmit = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("t-id").value;
+      const payload = {
+        nama: document.getElementById("t-nama").value,
+        paket: document.getElementById("t-paket").value,
+        apiUrl: document.getElementById("t-api").value,
+        domainWeb: document.getElementById("t-domain").value,
+        hostKey: document.getElementById("t-key").value,
+        hargaTahunan: Number(document.getElementById("t-harga").value),
+        picNama: document.getElementById("t-pic").value,
+        picWa: document.getElementById("t-wa").value,
+        catatan: document.getElementById("t-catatan").value,
+      };
+      try {
+        if (id) {
+          await api(`/api/tenants/${id}`, { method: "PUT", body: payload });
+          await api(`/api/tenants/${id}/sync`, { method: "POST" }).catch(() => {});
+          toast("Data sekolah diperbarui");
+        } else {
+          await api("/api/tenants", { method: "POST", body: payload });
+          toast("Sekolah berhasil ditambahkan");
+        }
+        closeModal("modal-tenant");
+        await loadTenants();
+      } catch (err) { toast(err.message, true); }
+    };
+
+    document.getElementById("btn-sync-all").onclick = async () => {
+      try {
+        await api("/api/tenants/sync-all", { method: "POST" });
+        toast("Semua sekolah disinkronkan");
+        await loadTenants();
+      } catch (err) { toast(err.message, true); }
+    };
+
+    document.getElementById("search-input").oninput = (e) => {
+      state.q = e.target.value;
+      renderTable();
+    };
+
+    document.getElementById("btn-logout").onclick = async () => {
+      await api("/api/auth/logout", { method: "POST" });
+      location.reload();
+    };
+
+    document.getElementById("login-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("login-err");
+      errEl.classList.add("hidden");
+      try {
+        await api("/api/auth/login", {
+          method: "POST",
+          body: {
+            username: document.getElementById("login-user").value,
+            password: document.getElementById("login-pass").value,
+          },
+        });
+        await boot();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    };
+
+    async function boot() {
+      try {
+        const me = await fetch("/api/auth/me").then((r) => r.json());
+        if (me.usingDefaultPassword) {
+          document.getElementById("default-pass-note").classList.remove("hidden");
+          document.getElementById("app-default-pass-warn").classList.remove("hidden");
+        }
+        if (me.authenticated) {
+          document.getElementById("login-view").classList.add("hidden");
+          document.getElementById("app-view").classList.remove("hidden");
+          await loadTenants();
+        } else {
+          document.getElementById("login-view").classList.remove("hidden");
+          document.getElementById("app-view").classList.add("hidden");
+        }
+      } catch {
+        document.getElementById("login-view").classList.remove("hidden");
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>

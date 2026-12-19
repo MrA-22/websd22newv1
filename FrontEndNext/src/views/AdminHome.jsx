@@ -23,12 +23,13 @@ import {
   getDokumen,
   getEkskul,
   getIzinList,
+  getLangganan,
   getStatusRingkas,
   jadwalHariIni,
 } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
-import { hhmm } from "../lib/format"
+import { hhmm, tanggal } from "../lib/format"
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Skeleton, StatCard } from "../components/ui"
 
 const SiswaChart = dynamic(() => import("../components/charts/SiswaChart"), {
@@ -45,6 +46,8 @@ export default function AdminHome() {
   const ekskul = useQuery("/ekskul", getEkskul, { persist: true })
   const dokumen = useQuery("/dokumen", getDokumen, { persist: true })
   const izinPending = useQuery("/izin?status=menunggu", () => getIzinList({ status: "menunggu" }))
+  const langgananRes = useQuery("/langganan", getLangganan)
+  const langInfo = langgananRes.data?.data
   const jumlahTerkunci = (kunci.data || []).filter((k) => k.terkunci).length
   const jumlahIzin = Array.isArray(izinPending.data) ? izinPending.data.length : 0
 
@@ -200,6 +203,37 @@ export default function AdminHome() {
           <StatCard label="Kelas" value={d?.total_kelas} icon={HiOutlineOfficeBuilding} tone="emerald" loading={!d} />
           <StatCard label="Mapel" value={d?.total_mapel} icon={HiOutlineBookOpen} tone="amber" loading={!d} />
         </div>
+      )}
+
+      {langInfo && (
+        <Card className="mt-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2.5 text-sm">
+            <Badge
+              color={
+                langInfo.status_efektif === "terkunci" || langInfo.status_efektif === "masa_tenggang"
+                  ? "red"
+                  : langInfo.status_efektif === "segera_berakhir"
+                    ? "amber"
+                    : "green"
+              }
+            >
+              {langInfo.status_efektif === "terkunci"
+                ? "Terkunci"
+                : langInfo.status_efektif === "masa_tenggang"
+                  ? "Masa Tenggang"
+                  : langInfo.status_efektif === "segera_berakhir"
+                    ? `Segera Berakhir (H-${langInfo.sisa_hari})`
+                    : "Langganan Aktif"}
+            </Badge>
+            <span className="text-slate-600">
+              Paket <b>{langInfo.paket}</b> · Berlaku sampai <b>{tanggal(langInfo.tanggal_berakhir)}</b>
+              {langInfo.sisa_hari >= 0 ? ` (${langInfo.sisa_hari} hari lagi)` : ""}
+            </span>
+          </div>
+          <Link href="/langganan" className="text-xs font-semibold text-blue-600 hover:underline">
+            Detail Langganan →
+          </Link>
+        </Card>
       )}
 
       {/* ===== AKSES CEPAT TERKELOMPOK ===== */}

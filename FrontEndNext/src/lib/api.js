@@ -201,6 +201,10 @@ export const ambilLampiranIzin = (id) => ambilBlob(`/izin/${id}/lampiran`)
 export const getRiwayatNilaiSaya = () => get("/riwayat-nilai-saya", { ttl: 30000 })
 export const getGuruRingkasan = () => get("/guru/ringkasan", { ttl: 15000 })
 
+// ===== Masa Aktif Langganan Sekolah =====
+export const getLangganan = () => get("/langganan", { ttl: 15000 })
+export const simpanPengingatLangganan = (data) => put("/langganan/pengingat", data).then(afterWrite("/langganan", "/status"))
+
 export async function unduhEkspor(jenis, query) {
   const qs = query ? new URLSearchParams(Object.entries(query).filter(([, v]) => v != null && v !== "")).toString() : ""
   const { blob, nama } = await ambilBlob(`/ekspor/${jenis}${qs ? `?${qs}` : ""}`)

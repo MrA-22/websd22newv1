@@ -200,6 +200,11 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/status/ringkas", admin(a.statusRingkas))
 	mux.HandleFunc("GET /api/cadangan/status", admin(a.cadanganStatus))
 	mux.HandleFunc("POST /api/cadangan/pengaturan", admin(a.cadanganPengaturan))
+	mux.HandleFunc("GET /api/langganan", adminGuru(a.langgananGet))
+	mux.HandleFunc("PUT /api/langganan/pengingat", admin(a.langgananPengingatUpdate))
+	mux.HandleFunc("GET /api/host/ringkasan", a.hostAuth(a.hostRingkasan))
+	mux.HandleFunc("PUT /api/host/langganan", a.hostAuth(a.hostLanggananUpdate))
+	mux.HandleFunc("POST /api/host/langganan/perpanjang", a.hostAuth(a.hostLanggananPerpanjang))
 	mux.HandleFunc("GET /api/wa/status", admin(a.waStatus))
 	mux.HandleFunc("POST /api/wa/pengaturan", admin(a.waPengaturan))
 	mux.HandleFunc("POST /api/wa/uji", admin(a.waUji))
@@ -487,6 +492,30 @@ func (a *App) ensureSchema(ctx context.Context) {
 		`ALTER TABLE pengajuan_izin ADD COLUMN IF NOT EXISTS diperbarui TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
 		`ALTER TABLE pengajuan_izin ADD COLUMN IF NOT EXISTS catatan_verifikasi TEXT`,
 		`ALTER TABLE pengajuan_izin ADD COLUMN IF NOT EXISTS diverifikasi_oleh TEXT`,
+		// Masa aktif langganan sekolah & riwayat perpanjangan dari Host/Developer
+		`CREATE TABLE IF NOT EXISTS langganan_status (
+			id INT PRIMARY KEY DEFAULT 1,
+			kode_lisensi TEXT NOT NULL,
+			paket TEXT NOT NULL DEFAULT 'Tahunan',
+			status TEXT NOT NULL DEFAULT 'aktif',
+			tanggal_mulai DATE NOT NULL DEFAULT CURRENT_DATE,
+			tanggal_berakhir DATE NOT NULL DEFAULT (CURRENT_DATE + INTERVAL '365 days'),
+			masa_tenggang_hari INT NOT NULL DEFAULT 7,
+			pengingat_hari INT NOT NULL DEFAULT 30,
+			kontak_host TEXT,
+			catatan TEXT,
+			diperbarui TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE TABLE IF NOT EXISTS riwayat_langganan (
+			id BIGSERIAL PRIMARY KEY,
+			aksi TEXT NOT NULL,
+			paket TEXT,
+			berakhir_sebelum DATE,
+			berakhir_sesudah DATE,
+			catatan TEXT,
+			oleh TEXT,
+			waktu TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
 	}
 	for _, s := range stmts {
 		if _, err := a.db.ExecContext(ctx, s); err != nil {
@@ -494,6 +523,9 @@ func (a *App) ensureSchema(ctx context.Context) {
 		}
 	}
 	a.seedEkskulDokumen(ctx)
+	if err := a.ensureLanggananRow(ctx); err != nil {
+		log.Printf("langganan awal dilewati: %v", err)
+	}
 }
 
 func (a *App) ensureIndexes(ctx context.Context) {

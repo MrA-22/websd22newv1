@@ -16,6 +16,7 @@ services:
       - { key: CORS_ALLOWED_ORIGINS, sync: false } # alamat frontend
       - { key: SUPABASE_URL, sync: false }
       - { key: SUPABASE_SERVICE_ROLE_KEY, sync: false }
+      - { key: HOST_MONITOR_KEY, sync: false }       # kunci rahasia untuk folder HostMonitor
 
   - type: web
     name: sd22-web
