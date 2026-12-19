@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { HiOutlinePencil, HiOutlinePlus, HiOutlineTrash, HiOutlineUsers } from "react-icons/hi"
+import { HiOutlinePencil, HiOutlinePlus, HiOutlineTrash, HiOutlineUpload, HiOutlineUsers } from "react-icons/hi"
 import { deleteGuru, getGuru } from "../lib/api"
 import { useQuery, usePagination } from "../lib/hooks"
 import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, PageHeader, Pagination, ResponsiveTable, SearchBox, useToast } from "../components/ui"
@@ -55,7 +55,10 @@ export default function PanelGuru() {
   return (
     <>
       <PageHeader title="Data Guru" subtitle="Kelola data guru dan tenaga pengajar"
-        actions={<Button to="/addguru" size="sm" icon={HiOutlinePlus}>Tambah Guru</Button>} />
+        actions={<>
+          <Button to="/importsiswa?jenis=guru" variant="secondary" size="sm" icon={HiOutlineUpload}>Import</Button>
+          <Button to="/addguru" size="sm" icon={HiOutlinePlus}>Tambah Guru</Button>
+        </>} />
       <SearchBox value={q} onChange={(v) => { setQ(v); pg.setPage(1) }} placeholder="Cari nama, NUPTK, atau mata pelajaran..." className="mb-4" />
 
       {guru.error && !guru.data ? <ErrorState error={guru.error} onRetry={guru.refetch} /> : (

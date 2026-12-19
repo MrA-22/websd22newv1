@@ -29,7 +29,11 @@ export default function EksporData() {
 
   return (
     <>
-      <PageHeader title="Ekspor Data" subtitle="Unduh data sekolah sebagai file CSV (dapat dibuka di Excel) untuk arsip atau cadangan" />
+      <PageHeader
+        title="Ekspor Data"
+        subtitle="Unduh data sekolah sebagai file CSV (dapat dibuka di Excel) untuk arsip atau cadangan"
+        actions={<Button to="/importsiswa" variant="primary" size="sm">Import Excel / CSV</Button>}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         {ITEM.map((it) => (
           <Card key={it.jenis} className="flex flex-col gap-3 p-5">

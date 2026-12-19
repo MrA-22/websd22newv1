@@ -8,11 +8,13 @@ import {
   HiOutlineCalendar,
   HiOutlineClipboardList,
   HiOutlineDocumentDownload,
+  HiOutlineDocumentText,
   HiOutlineNewspaper,
   HiOutlineOfficeBuilding,
   HiOutlinePhotograph,
   HiOutlinePlus,
   HiOutlineSparkles,
+  HiOutlineUpload,
   HiOutlineUserGroup,
   HiOutlineUsers,
 } from "react-icons/hi"
@@ -21,6 +23,7 @@ import {
   getDashboard,
   getDokumen,
   getEkskul,
+  getIzinList,
   getStatusRingkas,
   jadwalHariIni,
 } from "../lib/api"
@@ -42,7 +45,9 @@ export default function AdminHome() {
   const stat = useQuery("/status/ringkas", getStatusRingkas)
   const ekskul = useQuery("/ekskul", getEkskul, { persist: true })
   const dokumen = useQuery("/dokumen", getDokumen, { persist: true })
+  const izinPending = useQuery("/izin?status=menunggu", () => getIzinList({ status: "menunggu" }))
   const jumlahTerkunci = (kunci.data || []).filter((k) => k.terkunci).length
+  const jumlahIzin = Array.isArray(izinPending.data) ? izinPending.data.length : 0
 
   const d = dash.data?.data
   const chart = (dash.data?.chart || []).map((k) => ({ label: k.kelas, total: k.total }))
@@ -95,6 +100,20 @@ export default function AdminHome() {
       warna: "bg-indigo-50 text-indigo-600",
     },
     {
+      to: "/absensi?tab=izin",
+      label: "Pengajuan Izin",
+      info: jumlahIzin > 0 ? `${jumlahIzin} menunggu verifikasi` : "Tidak ada yang menunggu",
+      icon: HiOutlineDocumentText,
+      warna: jumlahIzin > 0 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600",
+    },
+    {
+      to: "/importsiswa",
+      label: "Import Excel / CSV",
+      info: "Impor siswa, guru & nilai",
+      icon: HiOutlineUpload,
+      warna: "bg-blue-50 text-blue-600",
+    },
+    {
       to: "/artikelpanel",
       label: "Artikel & Berita",
       info: d?.total_artikel != null ? `${d.total_artikel} artikel terbit` : "Berita & informasi sekolah",
@@ -117,6 +136,18 @@ export default function AdminHome() {
           </>
         }
       />
+
+      {jumlahIzin > 0 && (
+        <Link
+          href="/absensi?tab=izin"
+          className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 transition hover:bg-amber-100"
+        >
+          <span>
+            <b>{jumlahIzin} pengajuan izin / sakit</b> dari orang tua menunggu verifikasi.
+          </span>
+          <span className="shrink-0 font-semibold">Periksa →</span>
+        </Link>
+      )}
 
       {stat.data?.jumlah > 0 && (
         <Link

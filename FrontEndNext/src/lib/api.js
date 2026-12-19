@@ -81,6 +81,8 @@ export const getAbsensiSaya = (bulan) => get("/absensi-saya", { query: bulan ? {
 export const getBobot = () => get("/bobot-nilai", { ttl: 30000 })
 export const simpanBobot = (data) => post("/bobot-nilai", data).then(afterWrite("/bobot-nilai"))
 export const importSiswa = (rows, dry_run) => post("/siswa/import", { rows, dry_run }).then((r) => { if (!dry_run) invalidate("/siswa", "/kelas", "/beranda", "/dashboard"); return r })
+export const importGuru = (rows, dry_run) => post("/guru/import", { rows, dry_run }).then((r) => { if (!dry_run) invalidate("/guru", "/beranda", "/dashboard"); return r })
+export const importNilai = (rows, dry_run) => post("/nilai/import", { rows, dry_run }).then((r) => { if (!dry_run) invalidate("/nilai", "/siswa", "/rekap"); return r })
 export const kenaikanKelas = (data) => post("/kenaikan-kelas", data).then(afterWrite("/siswa", "/kelas", "/nilai", "/beranda", "/dashboard", "/rekap"))
 export const getRiwayatKenaikan = () => get("/kenaikan-kelas/riwayat", { ttl: 0, force: true })
 export const getLogAktivitas = (query) => get("/log-aktivitas", { query, ttl: 0, force: true })

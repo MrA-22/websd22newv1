@@ -11,10 +11,10 @@ import {
   HiOutlineMenu, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineUserGroup, HiOutlineUsers, HiOutlineX,
   HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone, HiOutlineTrendingUp, HiOutlineShieldCheck,
   HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineClipboardList, HiOutlineChatAlt2, HiOutlineAnnotation, HiOutlineChip, HiOutlineDatabase,
-  HiOutlineDocumentDownload, HiOutlineSparkles,
+  HiOutlineDocumentDownload, HiOutlineDocumentText, HiOutlineSparkles, HiOutlineUpload,
 } from "react-icons/hi"
 import { useAuth } from "../../lib/auth"
-import { getIdentitas, getJumlahNotifikasi } from "../../lib/api"
+import { getIdentitas, getIzinList, getJumlahNotifikasi } from "../../lib/api"
 import { useQuery, useScrollLock, useEscape } from "../../lib/hooks"
 import { Avatar, Skeleton } from "../ui"
 
@@ -24,12 +24,14 @@ const MENUS = {
       { to: "/adminhome", label: "Dashboard", icon: HiOutlineHome, match: ["/adminhome"] },
     ] },
     { section: "Data Sekolah", items: [
-      { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa", "/importsiswa"] },
+      { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
+      { to: "/importsiswa", label: "Import Excel / CSV", icon: HiOutlineUpload, match: ["/importsiswa"] },
       { to: "/kenaikankelas", label: "Kenaikan Kelas", icon: HiOutlineTrendingUp, match: ["/kenaikankelas"] },
       { to: "/gurupanel", label: "Data Guru", icon: HiOutlineUsers, match: ["/gurupanel", "/addguru", "/ubahguru"] },
       { to: "/jadwalpanel", label: "Jadwal Pelajaran", icon: HiOutlineCalendar, match: ["/jadwalpanel"] },
       { to: "/nilaipanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaipanel", "/addnilai"] },
       { to: "/absensi", label: "Absensi", icon: HiOutlineClipboardCheck, match: ["/absensi"] },
+      { to: "/absensi?tab=izin", label: "Pengajuan Izin", icon: HiOutlineDocumentText, match: ["/absensi?tab=izin"], izinBadge: true },
       { to: "/catatanwali", label: "Catatan Wali Kelas", icon: HiOutlineAnnotation, match: ["/catatanwali"] },
     ] },
     { section: "Konten & Pengaturan", items: [
@@ -59,20 +61,25 @@ const MENUS = {
     { section: "Data Sekolah", items: [
       { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
       { to: "/absensi", label: "Absensi", icon: HiOutlineClipboardCheck, match: ["/absensi"] },
+      { to: "/absensi?tab=izin", label: "Pengajuan Izin", icon: HiOutlineDocumentText, match: ["/absensi?tab=izin"], izinBadge: true },
       { to: "/nilaispanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaispanel", "/addsnilai"] },
       { to: "/catatanwali", label: "Catatan Wali Kelas", icon: HiOutlineAnnotation, match: ["/catatanwali"] },
     ] },
   ],
 }
 
-function SidebarContent({ onNavigate, notif = 0 }) {
+function SidebarContent({ onNavigate, notif = 0, izinCount = 0, currentTab = "" }) {
   const { role, user, logout } = useAuth()
   const pathname = usePathname()
   const { data: identitas, loading } = useQuery("/identitas", getIdentitas, { persist: true })
 
   const sections = MENUS[role] || []
   const name = role === "guru" ? user?.nama_guru : user?.username
-  const isActive = (item) => item.match.some((m) => pathname === m || pathname.startsWith(m + "/"))
+  const isActive = (item) => {
+    if (item.to === "/absensi?tab=izin") return pathname === "/absensi" && currentTab === "izin"
+    if (item.to === "/absensi") return pathname === "/absensi" && currentTab !== "izin"
+    return item.match.some((m) => pathname === m || pathname.startsWith(m + "/"))
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -95,21 +102,29 @@ function SidebarContent({ onNavigate, notif = 0 }) {
                 const active = isActive(item)
                 return (
                   <li key={item.to}>
-                    <Link
-                      href={item.to}
-                      onClick={onNavigate}
-                      aria-current={active ? "page" : undefined}
-                      className={clsx(
-                        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
-                        active ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                      )}
-                    >
-                      <item.icon className="h-5 w-5 shrink-0" />
-                      <span className="flex-1">{item.label}</span>
-                      {item.badge && notif > 0 && (
-                        <span className={clsx("min-w-[1.25rem] rounded-full px-1.5 text-center text-xs font-bold leading-5", active ? "bg-white text-blue-700" : "bg-red-500 text-white")}>{notif > 99 ? "99+" : notif}</span>
-                      )}
-                    </Link>
+                      <Link
+                        href={item.to}
+                        onClick={() => {
+                          if (item.to === "/absensi?tab=izin" || item.to === "/absensi") {
+                            setTimeout(() => window.dispatchEvent(new Event("absensi:tab")), 0)
+                          }
+                          onNavigate?.()
+                        }}
+                        aria-current={active ? "page" : undefined}
+                        className={clsx(
+                          "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                          active ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        )}
+                      >
+                        <item.icon className="h-5 w-5 shrink-0" />
+                        <span className="flex-1">{item.label}</span>
+                        {item.badge && notif > 0 && (
+                          <span className={clsx("min-w-[1.25rem] rounded-full px-1.5 text-center text-xs font-bold leading-5", active ? "bg-white text-blue-700" : "bg-red-500 text-white")}>{notif > 99 ? "99+" : notif}</span>
+                        )}
+                        {item.izinBadge && izinCount > 0 && (
+                          <span className={clsx("min-w-[1.25rem] rounded-full px-1.5 text-center text-xs font-bold leading-5", active ? "bg-white text-blue-700" : "bg-amber-500 text-white")}>{izinCount > 99 ? "99+" : izinCount}</span>
+                        )}
+                      </Link>
                   </li>
                 )
               })}
@@ -143,20 +158,42 @@ export default function AdminLayout({ children }) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const [notif, setNotif] = useState(0)
+  const [izinCount, setIzinCount] = useState(0)
+  const [currentTab, setCurrentTab] = useState("")
   const burgerRef = useRef(null)
   const closeRef = useRef(null)
 
   useEffect(() => {
-    if (role !== "admin") return
+    const sync = () => setCurrentTab(new URLSearchParams(window.location.search).get("tab") || "")
+    sync()
+    window.addEventListener("popstate", sync)
+    window.addEventListener("absensi:tab", sync)
+    return () => {
+      window.removeEventListener("popstate", sync)
+      window.removeEventListener("absensi:tab", sync)
+    }
+  }, [pathname])
+
+  useEffect(() => {
+    if (role !== "admin" && role !== "guru") return
     let alive = true
-    const load = () => getJumlahNotifikasi().then((r) => alive && setNotif(r?.jumlah || 0)).catch(() => {})
+    const load = () => {
+      if (role === "admin") {
+        getJumlahNotifikasi().then((r) => alive && setNotif(r?.jumlah || 0)).catch(() => {})
+      }
+      getIzinList({ status: "menunggu" })
+        .then((r) => alive && setIzinCount(Array.isArray(r) ? r.length : 0))
+        .catch(() => {})
+    }
     load()
     const timer = setInterval(load, 20000)
     window.addEventListener("notif:refresh", load)
+    window.addEventListener("izin:refresh", load)
     return () => {
       alive = false
       clearInterval(timer)
       window.removeEventListener("notif:refresh", load)
+      window.removeEventListener("izin:refresh", load)
     }
   }, [role, pathname])
 
@@ -182,7 +219,7 @@ export default function AdminLayout({ children }) {
         Lewati ke konten
       </a>
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-slate-200 bg-white lg:block">
-        <SidebarContent notif={notif} />
+        <SidebarContent notif={notif} izinCount={izinCount} currentTab={currentTab} />
       </aside>
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
         <div className="flex h-14 items-center gap-3 px-4">
@@ -195,7 +232,7 @@ export default function AdminLayout({ children }) {
             className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 active:scale-95"
           >
             <HiOutlineMenu className="h-6 w-6" />
-            {notif > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+            {(notif > 0 || izinCount > 0) && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
           </button>
           <div className="flex min-w-0 items-center gap-2">
             <img src="/tutwuri.png" alt="" className="h-7 w-7 object-contain" />
@@ -218,7 +255,7 @@ export default function AdminLayout({ children }) {
                 className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100">
                 <HiOutlineX className="h-6 w-6" />
               </button>
-              <SidebarContent notif={notif} onNavigate={() => setOpen(false)} />
+              <SidebarContent notif={notif} izinCount={izinCount} currentTab={currentTab} onNavigate={() => setOpen(false)} />
             </motion.aside>
           </div>
         )}

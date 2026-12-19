@@ -125,6 +125,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/bobot-nilai", adminGuru(a.bobotGet))
 	mux.HandleFunc("POST /api/bobot-nilai", admin(a.bobotSimpan))
 	mux.HandleFunc("POST /api/siswa/import", admin(a.siswaImport))
+	mux.HandleFunc("POST /api/guru/import", admin(a.guruImport))
+	mux.HandleFunc("POST /api/nilai/import", admin(a.nilaiImport))
 	mux.HandleFunc("POST /api/kenaikan-kelas", admin(a.kenaikanKelas))
 	mux.HandleFunc("GET /api/kenaikan-kelas/riwayat", admin(a.kenaikanRiwayat))
 	mux.HandleFunc("GET /api/log-aktivitas", admin(a.logList))

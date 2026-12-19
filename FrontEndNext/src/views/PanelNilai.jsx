@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { HiOutlineChartBar, HiOutlineDocumentDownload, HiOutlinePencil, HiOutlinePlus, HiOutlineTrash, HiOutlineUserAdd } from "react-icons/hi"
+import { HiOutlineChartBar, HiOutlineDocumentDownload, HiOutlinePencil, HiOutlinePlus, HiOutlineTrash, HiOutlineUpload, HiOutlineUserAdd } from "react-icons/hi"
 import { getGuru, getKelas, getMapel, getNilai, resetNilaiKelas, updateKelas, updateNilai } from "../lib/api"
 import { useAuth } from "../lib/auth"
 import { useQuery } from "../lib/hooks"
@@ -126,7 +126,10 @@ export default function PanelNilai() {
   return (
     <>
       <PageHeader title="Nilai Siswa" subtitle={isAdmin ? "Rekap nilai seluruh kelas" : "Rekap nilai kelas yang Anda ampu"}
-        actions={<Button to={addPath} size="sm" icon={HiOutlinePlus}>Tambah Nilai</Button>} />
+        actions={<>
+          {isAdmin && <Button to="/importsiswa?jenis=nilai" variant="secondary" size="sm" icon={HiOutlineUpload}>Import</Button>}
+          <Button to={addPath} size="sm" icon={HiOutlinePlus}>Tambah Nilai</Button>
+        </>} />
 
       {error && !nilai.data ? <Card><ErrorState error={error} onRetry={() => { nilai.refetch(); kelas.refetch() }} /></Card> : loading ? (
         <div className="space-y-4"><Skeleton className="h-16 rounded-2xl" /><Skeleton className="h-72 rounded-2xl" /></div>

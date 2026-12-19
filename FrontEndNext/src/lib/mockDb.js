@@ -1239,6 +1239,163 @@ export async function handleMockRequest(method, rawPath, { query = {}, body = nu
     db.mapel.push(item)
     return { status: 201, data: { message: "Mapel ditambahkan", data: item } }
   }
+  if (method === "POST" && path === "/siswa/import") {
+    const rows = Array.isArray(body?.rows) ? body.rows : []
+    const dryRun = Boolean(body?.dry_run)
+    const hasil = []
+    const seen = new Set()
+    const validRows = []
+    rows.forEach((r, idx) => {
+      const nisn = String(r?.nisn || "").trim()
+      const nama = String(r?.nama || "").trim()
+      const kelasNama = String(r?.kelas || "").trim()
+      const kelasObj = db.kelas.find((k) => k.nama_kelas.toLowerCase() === kelasNama.toLowerCase())
+      let pesan = ""
+      if (!nisn) pesan = "NISN kosong"
+      else if (db.siswa.some((s) => String(s.nisn) === nisn)) pesan = "NISN sudah terdaftar"
+      else if (seen.has(nisn)) pesan = "NISN ganda di file"
+      else if (!nama) pesan = "Nama kosong"
+      else if (!kelasObj) pesan = `Kelas "${kelasNama}" tidak ditemukan`
+      seen.add(nisn)
+      if (pesan) hasil.push({ baris: idx + 1, nisn, nama, kelas: kelasNama, status: "error", pesan })
+      else {
+        hasil.push({ baris: idx + 1, nisn, nama, kelas: kelasObj.nama_kelas, status: "ok" })
+        validRows.push({ r, nisn, nama, kelasObj })
+      }
+    })
+    let dibuat = 0
+    if (!dryRun) {
+      validRows.forEach(({ r, nisn, nama, kelasObj }) => {
+        db.siswa.push({
+          id_siswa: nextId(),
+          nisn,
+          nama_siswa: nama,
+          tgll_siswa: String(r?.tanggal_lahir || "2016-01-01").trim(),
+          id_kelas: kelasObj.id_kelas,
+          nama_kelas: kelasObj.nama_kelas,
+          kelas: kelasObj,
+          alamat: String(r?.alamat || "-").trim(),
+          nohp_ortu: String(r?.nohp || "-").trim(),
+          foto_url: "",
+        })
+      })
+      dibuat = validRows.length
+    }
+    return { status: 200, data: { status: "success", dry_run: dryRun, total: rows.length, valid: validRows.length, error: rows.length - validRows.length, dibuat, hasil } }
+  }
+  if (method === "POST" && path === "/guru/import") {
+    const rows = Array.isArray(body?.rows) ? body.rows : []
+    const dryRun = Boolean(body?.dry_run)
+    const hasil = []
+    const seen = new Set()
+    const validRows = []
+    rows.forEach((r, idx) => {
+      const nuptk = String(r?.nuptk || "").trim()
+      const nama = String(r?.nama || "").trim()
+      const mengajar = String(r?.mengajar || "-").trim()
+      let pesan = ""
+      if (!nuptk) pesan = "NUPTK kosong"
+      else if (db.guru.some((g) => String(g.nuptk) === nuptk)) pesan = "NUPTK sudah terdaftar"
+      else if (seen.has(nuptk)) pesan = "NUPTK ganda di file"
+      else if (!nama) pesan = "Nama guru kosong"
+      seen.add(nuptk)
+      if (pesan) hasil.push({ baris: idx + 1, nuptk, nama, mengajar, status: "error", pesan })
+      else {
+        hasil.push({ baris: idx + 1, nuptk, nama, mengajar, status: "ok" })
+        validRows.push({ r, nuptk, nama, mengajar })
+      }
+    })
+    let dibuat = 0
+    if (!dryRun) {
+      validRows.forEach(({ r, nuptk, nama, mengajar }) => {
+        db.guru.push({
+          id_guru: nextId(),
+          nuptk,
+          nama_guru: nama,
+          tgll_guru: String(r?.tanggal_lahir || "1990-01-01").trim(),
+          mengajar,
+          jabatan: String(r?.jabatan || "Guru").trim() || "Guru",
+          alamat_guru: String(r?.alamat || "-").trim(),
+          nohp_guru: String(r?.nohp || "-").trim(),
+          foto_guru: "",
+          foto_url: "",
+        })
+      })
+      dibuat = validRows.length
+    }
+    return { status: 200, data: { status: "success", dry_run: dryRun, total: rows.length, valid: validRows.length, error: rows.length - validRows.length, dibuat, hasil } }
+  }
+  if (method === "POST" && path === "/nilai/import") {
+    const rows = Array.isArray(body?.rows) ? body.rows : []
+    const dryRun = Boolean(body?.dry_run)
+    const hasil = []
+    const validRows = []
+    const toNum = (v) => (v === "" || v == null ? null : Number(v))
+    rows.forEach((r, idx) => {
+      const nisn = String(r?.nisn || "").trim()
+      const mapelNama = String(r?.mapel || "").trim()
+      const s = db.siswa.find((x) => String(x.nisn) === nisn)
+      const m = db.mapel.find((x) => x.mapel.toLowerCase() === mapelNama.toLowerCase())
+      const t = toNum(r?.tugas)
+      const u = toNum(r?.uts)
+      const ua = toNum(r?.uas)
+      const nl = toNum(r?.nilai)
+      let pesan = ""
+      let akhir = 0
+      if (!nisn) pesan = "NISN kosong"
+      else if (!s) pesan = `Siswa NISN "${nisn}" tidak ditemukan`
+      else if (!mapelNama) pesan = "Nama mapel kosong"
+      else if (!m) pesan = `Mapel "${mapelNama}" tidak ditemukan`
+      else if ([t, u, ua, nl].some((x) => x != null && (Number.isNaN(x) || x < 0 || x > 100))) pesan = "Nilai harus angka 0–100"
+      else if (t != null || u != null || ua != null) {
+        const parts = [[t, db.bobot.tugas || 30], [u, db.bobot.uts || 30], [ua, db.bobot.uas || 40]].filter(([v]) => v != null)
+        const totalW = parts.reduce((acc, [, w]) => acc + w, 0) || 1
+        akhir = Math.round(parts.reduce((acc, [v, w]) => acc + v * w, 0) / totalW)
+      } else if (nl != null) akhir = Math.round(nl)
+      else pesan = "Isi Tugas/UTS/UAS atau Nilai Akhir"
+      if (pesan) hasil.push({ baris: idx + 1, nisn, nama: s?.nama_siswa || "-", mapel: mapelNama, nilai_akhir: akhir, status: "error", pesan })
+      else {
+        hasil.push({ baris: idx + 1, nisn, nama: s.nama_siswa, mapel: m.mapel, nilai_akhir: akhir, status: "ok" })
+        validRows.push({ s, m, t, u, ua, akhir })
+      }
+    })
+    let dibuat = 0
+    if (!dryRun) {
+      validRows.forEach(({ s, m, t, u, ua, akhir }) => {
+        const exist = db.nilai.find((n) => n.id_siswa === s.id_siswa && n.id_mapel === m.id_mapel)
+        if (exist) {
+          exist.nilai = akhir
+          exist.nilai_tugas = t
+          exist.nilai_uts = u
+          exist.nilai_uas = ua
+          exist.tugas = t
+          exist.uts = u
+          exist.uas = ua
+        } else {
+          db.nilai.push({
+            id: nextId(),
+            id_siswa: s.id_siswa,
+            id_kelas: s.id_kelas,
+            id_mapel: m.id_mapel,
+            nisn: s.nisn,
+            nama_siswa: s.nama_siswa,
+            nama_kelas: s.nama_kelas,
+            mapel: m.mapel,
+            nilai: akhir,
+            nilai_tugas: t,
+            nilai_uts: u,
+            nilai_uas: ua,
+            tugas: t,
+            uts: u,
+            uas: ua,
+            siswa: s,
+          })
+        }
+      })
+      dibuat = validRows.length
+    }
+    return { status: 200, data: { status: "success", dry_run: dryRun, total: rows.length, valid: validRows.length, error: rows.length - validRows.length, dibuat, hasil } }
+  }
   if (method === "POST" && path === "/bobot-nilai") {
     db.bobot = { ...db.bobot, ...(body || {}) }
     return { status: 200, data: { message: "Bobot nilai disimpan" } }
