@@ -689,7 +689,46 @@ export default function Home({ initial = null, initialProfil = null, initialAlbu
         </div>
       </section>
 
-      {/* ===== 2. ARTIKEL TERBARU (KIRI DESKTOP) & APARAT SEKOLAH (KANAN DESKTOP / DULUAN DI ANDROID) ===== */}
+      {/* ===== 2. STATISTIK ===== */}
+      <section
+        aria-label="Statistik sekolah"
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+      >
+        {statItems.map((s) => (
+          <Card key={s.label} className="flex items-center gap-3 p-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              <s.icon className="h-6 w-6" />
+            </span>
+            <div>
+              {s.value == null ? (
+                <Skeleton className="h-6 w-10" />
+              ) : (
+                <p className="text-2xl font-bold text-slate-900">{s.value}</p>
+              )}
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                {s.label}
+              </p>
+            </div>
+          </Card>
+        ))}
+      </section>
+
+      {/* ===== 3. SAMBUTAN KEPALA SEKOLAH ===== */}
+      <SambutanKepalaSekolah
+        kepalaSekolah={kepalaSekolah}
+        identitas={id}
+        profil={profil.data}
+      />
+
+      {/* ===== 4. BANNER PPDB ONLINE ===== */}
+      <PpdbBanner />
+
+      {/* ===== 5. PENGUMUMAN & AGENDA TERDEKAT ===== */}
+      <PengumumanList title="Pengumuman Sekolah" limit={3} />
+
+      <AgendaTerdekat limit={4} />
+
+      {/* ===== 6. ARTIKEL TERBARU (KIRI DESKTOP) & APARAT SEKOLAH (KANAN DESKTOP / DULUAN DI ANDROID) ===== */}
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
         <div className="order-2 min-w-0 lg:order-1 lg:col-span-6">
           <div className="mb-5 flex items-center justify-between gap-2">
@@ -752,48 +791,10 @@ export default function Home({ initial = null, initialProfil = null, initialAlbu
         </div>
       </section>
 
-      {/* ===== BANNER PPDB ONLINE ===== */}
-      <PpdbBanner />
-
-      {/* ===== STATISTIK ===== */}
-      <section
-        aria-label="Statistik sekolah"
-        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
-      >
-        {statItems.map((s) => (
-          <Card key={s.label} className="flex items-center gap-3 p-4">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <s.icon className="h-6 w-6" />
-            </span>
-            <div>
-              {s.value == null ? (
-                <Skeleton className="h-6 w-10" />
-              ) : (
-                <p className="text-2xl font-bold text-slate-900">{s.value}</p>
-              )}
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                {s.label}
-              </p>
-            </div>
-          </Card>
-        ))}
-      </section>
-
-      {/* ===== SAMBUTAN KEPALA SEKOLAH ===== */}
-      <SambutanKepalaSekolah
-        kepalaSekolah={kepalaSekolah}
-        identitas={id}
-        profil={profil.data}
-      />
-
-      {/* ===== PENGUMUMAN & AGENDA TERDEKAT ===== */}
-      <PengumumanList title="Pengumuman Sekolah" limit={3} />
-
-      <AgendaTerdekat limit={4} />
-
+      {/* ===== 7. PRESTASI SEKOLAH ===== */}
       <PrestasiBeranda prestasi={profil.data?.prestasi} />
 
-      {/* ===== FASILITAS & GALERI KEGIATAN TERBARU ===== */}
+      {/* ===== 8. FASILITAS & GALERI KEGIATAN TERBARU ===== */}
       <FasilitasDanGaleri
         fasilitas={profil.data?.fasilitas}
         albumList={album.data}
