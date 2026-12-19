@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation"
 import { AnimatePresence, motion } from "framer-motion"
 import clsx from "clsx"
 import {
-  HiOutlineBookOpen, HiOutlineCalendar, HiOutlineChartBar, HiOutlineHome, HiOutlineLogout,
+  HiOutlineCalendar, HiOutlineChartBar, HiOutlineChevronDown, HiOutlineHome, HiOutlineLogout,
   HiOutlineMenu, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineUserGroup, HiOutlineUsers, HiOutlineX,
   HiOutlineExternalLink, HiOutlineKey, HiOutlineBell, HiOutlineClipboardCheck, HiOutlineSpeakerphone, HiOutlineTrendingUp, HiOutlineShieldCheck,
   HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineClipboardList, HiOutlineChatAlt2, HiOutlineAnnotation, HiOutlineChip, HiOutlineDatabase,
@@ -20,51 +20,93 @@ import { Avatar, Skeleton } from "../ui"
 
 const MENUS = {
   admin: [
-    { section: "Utama", items: [
-      { to: "/adminhome", label: "Dashboard", icon: HiOutlineHome, match: ["/adminhome"] },
-    ] },
-    { section: "Data Sekolah", items: [
-      { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
-      { to: "/importsiswa", label: "Import Excel / CSV", icon: HiOutlineUpload, match: ["/importsiswa"] },
-      { to: "/kenaikankelas", label: "Kenaikan Kelas", icon: HiOutlineTrendingUp, match: ["/kenaikankelas"] },
-      { to: "/gurupanel", label: "Data Guru", icon: HiOutlineUsers, match: ["/gurupanel", "/addguru", "/ubahguru"] },
-      { to: "/jadwalpanel", label: "Jadwal Pelajaran", icon: HiOutlineCalendar, match: ["/jadwalpanel"] },
-      { to: "/nilaipanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaipanel", "/addnilai"] },
-      { to: "/absensi", label: "Absensi", icon: HiOutlineClipboardCheck, match: ["/absensi"] },
-      { to: "/absensi?tab=izin", label: "Pengajuan Izin", icon: HiOutlineDocumentText, match: ["/absensi?tab=izin"], izinBadge: true },
-      { to: "/catatanwali", label: "Catatan Wali Kelas", icon: HiOutlineAnnotation, match: ["/catatanwali"] },
-    ] },
-    { section: "Konten & Pengaturan", items: [
-      { to: "/pengumumanpanel", label: "Pengumuman", icon: HiOutlineSpeakerphone, match: ["/pengumumanpanel"] },
-      { to: "/artikelpanel", label: "Artikel", icon: HiOutlineNewspaper, match: ["/artikelpanel", "/addartikel", "/ubahartikel"] },
-      { to: "/latarsekolah", label: "Profil Sekolah", icon: HiOutlineOfficeBuilding, match: ["/latarsekolah"] },
-      { to: "/profilpanel", label: "Halaman Profil", icon: HiOutlineAcademicCap, match: ["/profilpanel"] },
-      { to: "/kegiatanpanel", label: "Kalender Kegiatan", icon: HiOutlineCalendar, match: ["/kegiatanpanel"] },
-      { to: "/albumpanel", label: "Album Galeri", icon: HiOutlinePhotograph, match: ["/albumpanel"] },
-      { to: "/ekskulpanel", label: "Ekstrakurikuler", icon: HiOutlineSparkles, match: ["/ekskulpanel"] },
-      { to: "/dokumenpanel", label: "Pusat Unduhan", icon: HiOutlineDocumentDownload, match: ["/dokumenpanel"] },
-      { to: "/ppdbpanel", label: "PPDB Online", icon: HiOutlineClipboardList, match: ["/ppdbpanel"] },
-      { to: "/whatsappanel", label: "WhatsApp Otomatis", icon: HiOutlineChatAlt2, match: ["/whatsappanel"] },
-    ] },
-    { section: "Keamanan", items: [
-      { to: "/akun", label: "Auth", icon: HiOutlineKey, match: ["/akun"] },
-      { to: "/notifikasi", label: "Notifikasi", icon: HiOutlineBell, match: ["/notifikasi"], badge: true },
-      { to: "/logaktivitas", label: "Log Aktivitas", icon: HiOutlineShieldCheck, match: ["/logaktivitas"] },
-      { to: "/statuspanel", label: "Status Sistem", icon: HiOutlineChip, match: ["/statuspanel"] },
-      { to: "/cadangan", label: "Cadangan Data", icon: HiOutlineDatabase, match: ["/cadangan"] },
-    ] },
+    {
+      id: "dashboard",
+      to: "/adminhome",
+      label: "Dashboard",
+      icon: HiOutlineHome,
+      match: ["/adminhome"],
+    },
+    {
+      id: "data-sekolah",
+      label: "Data Sekolah",
+      icon: HiOutlineUserGroup,
+      items: [
+        { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
+        { to: "/gurupanel", label: "Data Guru", icon: HiOutlineUsers, match: ["/gurupanel", "/addguru", "/ubahguru"] },
+        { to: "/kenaikankelas", label: "Kenaikan Kelas", icon: HiOutlineTrendingUp, match: ["/kenaikankelas"] },
+        { to: "/importsiswa", label: "Import Excel / CSV", icon: HiOutlineUpload, match: ["/importsiswa"] },
+      ],
+    },
+    {
+      id: "akademik",
+      label: "Akademik",
+      icon: HiOutlineAcademicCap,
+      items: [
+        { to: "/jadwalpanel", label: "Jadwal Pelajaran", icon: HiOutlineCalendar, match: ["/jadwalpanel"] },
+        { to: "/nilaipanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaipanel", "/addnilai"] },
+        { to: "/absensi", label: "Absensi", icon: HiOutlineClipboardCheck, match: ["/absensi"] },
+        { to: "/absensi?tab=izin", label: "Pengajuan Izin", icon: HiOutlineDocumentText, match: ["/absensi?tab=izin"], izinBadge: true },
+        { to: "/catatanwali", label: "Catatan Wali Kelas", icon: HiOutlineAnnotation, match: ["/catatanwali"] },
+      ],
+    },
+    {
+      id: "konten",
+      label: "Konten Website",
+      icon: HiOutlineNewspaper,
+      items: [
+        { to: "/pengumumanpanel", label: "Pengumuman", icon: HiOutlineSpeakerphone, match: ["/pengumumanpanel"] },
+        { to: "/artikelpanel", label: "Artikel", icon: HiOutlineNewspaper, match: ["/artikelpanel", "/addartikel", "/ubahartikel"] },
+        { to: "/albumpanel", label: "Album Galeri", icon: HiOutlinePhotograph, match: ["/albumpanel"] },
+        { to: "/kegiatanpanel", label: "Kalender Kegiatan", icon: HiOutlineCalendar, match: ["/kegiatanpanel"] },
+        { to: "/ekskulpanel", label: "Ekstrakurikuler", icon: HiOutlineSparkles, match: ["/ekskulpanel"] },
+        { to: "/dokumenpanel", label: "Pusat Unduhan", icon: HiOutlineDocumentDownload, match: ["/dokumenpanel"] },
+      ],
+    },
+    {
+      id: "profil-layanan",
+      label: "Profil & Layanan",
+      icon: HiOutlineOfficeBuilding,
+      items: [
+        { to: "/latarsekolah", label: "Profil Sekolah", icon: HiOutlineOfficeBuilding, match: ["/latarsekolah"] },
+        { to: "/profilpanel", label: "Halaman Profil", icon: HiOutlineAcademicCap, match: ["/profilpanel"] },
+        { to: "/ppdbpanel", label: "PPDB Online", icon: HiOutlineClipboardList, match: ["/ppdbpanel"] },
+        { to: "/whatsappanel", label: "WhatsApp Otomatis", icon: HiOutlineChatAlt2, match: ["/whatsappanel"] },
+      ],
+    },
+    {
+      id: "keamanan",
+      label: "Sistem & Keamanan",
+      icon: HiOutlineShieldCheck,
+      items: [
+        { to: "/akun", label: "Auth", icon: HiOutlineKey, match: ["/akun"] },
+        { to: "/notifikasi", label: "Notifikasi", icon: HiOutlineBell, match: ["/notifikasi"], badge: true },
+        { to: "/logaktivitas", label: "Log Aktivitas", icon: HiOutlineShieldCheck, match: ["/logaktivitas"] },
+        { to: "/statuspanel", label: "Status Sistem", icon: HiOutlineChip, match: ["/statuspanel"] },
+        { to: "/cadangan", label: "Cadangan Data", icon: HiOutlineDatabase, match: ["/cadangan"] },
+      ],
+    },
   ],
   guru: [
-    { section: "Utama", items: [
-      { to: "/guru", label: "Dashboard", icon: HiOutlineHome, match: ["/guru"] },
-    ] },
-    { section: "Data Sekolah", items: [
-      { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
-      { to: "/absensi", label: "Absensi", icon: HiOutlineClipboardCheck, match: ["/absensi"] },
-      { to: "/absensi?tab=izin", label: "Pengajuan Izin", icon: HiOutlineDocumentText, match: ["/absensi?tab=izin"], izinBadge: true },
-      { to: "/nilaispanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaispanel", "/addsnilai"] },
-      { to: "/catatanwali", label: "Catatan Wali Kelas", icon: HiOutlineAnnotation, match: ["/catatanwali"] },
-    ] },
+    {
+      id: "dashboard",
+      to: "/guru",
+      label: "Dashboard",
+      icon: HiOutlineHome,
+      match: ["/guru"],
+    },
+    {
+      id: "data-sekolah",
+      label: "Data Sekolah",
+      icon: HiOutlineUserGroup,
+      items: [
+        { to: "/siswapanel", label: "Data Siswa", icon: HiOutlineUserGroup, match: ["/siswapanel", "/addsiswa", "/ubahsiswa"] },
+        { to: "/absensi", label: "Absensi", icon: HiOutlineClipboardCheck, match: ["/absensi"] },
+        { to: "/absensi?tab=izin", label: "Pengajuan Izin", icon: HiOutlineDocumentText, match: ["/absensi?tab=izin"], izinBadge: true },
+        { to: "/nilaispanel", label: "Nilai Siswa", icon: HiOutlineChartBar, match: ["/nilaispanel", "/addsnilai"] },
+        { to: "/catatanwali", label: "Catatan Wali Kelas", icon: HiOutlineAnnotation, match: ["/catatanwali"] },
+      ],
+    },
   ],
 }
 
@@ -73,12 +115,31 @@ function SidebarContent({ onNavigate, notif = 0, izinCount = 0, currentTab = "" 
   const pathname = usePathname()
   const { data: identitas, loading } = useQuery("/identitas", getIdentitas, { persist: true })
 
-  const sections = MENUS[role] || []
+  const groups = MENUS[role] || []
   const name = role === "guru" ? user?.nama_guru : user?.username
+
   const isActive = (item) => {
     if (item.to === "/absensi?tab=izin") return pathname === "/absensi" && currentTab === "izin"
     if (item.to === "/absensi") return pathname === "/absensi" && currentTab !== "izin"
-    return item.match.some((m) => pathname === m || pathname.startsWith(m + "/"))
+    return (item.match || []).some((m) => pathname === m || pathname.startsWith(m + "/"))
+  }
+
+  const activeGroupId = groups.find((g) => g.items?.some(isActive))?.id || null
+
+  const [openGroups, setOpenGroups] = useState(() => {
+    const initial = {}
+    if (activeGroupId) initial[activeGroupId] = true
+    else initial["data-sekolah"] = true
+    return initial
+  })
+
+  useEffect(() => {
+    if (!activeGroupId) return
+    setOpenGroups((prev) => (prev[activeGroupId] ? prev : { ...prev, [activeGroupId]: true }))
+  }, [activeGroupId])
+
+  const toggleGroup = (id) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
   return (
@@ -93,44 +154,132 @@ function SidebarContent({ onNavigate, notif = 0, izinCount = 0, currentTab = "" 
         </div>
       </div>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Menu utama">
-        {sections.map((sec) => (
-          <div key={sec.section}>
-            <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{sec.section}</p>
-            <ul className="space-y-0.5">
-              {sec.items.map((item) => {
-                const active = isActive(item)
-                return (
-                  <li key={item.to}>
-                      <Link
-                        href={item.to}
-                        onClick={() => {
-                          if (item.to === "/absensi?tab=izin" || item.to === "/absensi") {
-                            setTimeout(() => window.dispatchEvent(new Event("absensi:tab")), 0)
-                          }
-                          onNavigate?.()
-                        }}
-                        aria-current={active ? "page" : undefined}
-                        className={clsx(
-                          "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
-                          active ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                        )}
-                      >
-                        <item.icon className="h-5 w-5 shrink-0" />
-                        <span className="flex-1">{item.label}</span>
-                        {item.badge && notif > 0 && (
-                          <span className={clsx("min-w-[1.25rem] rounded-full px-1.5 text-center text-xs font-bold leading-5", active ? "bg-white text-blue-700" : "bg-red-500 text-white")}>{notif > 99 ? "99+" : notif}</span>
-                        )}
-                        {item.izinBadge && izinCount > 0 && (
-                          <span className={clsx("min-w-[1.25rem] rounded-full px-1.5 text-center text-xs font-bold leading-5", active ? "bg-white text-blue-700" : "bg-amber-500 text-white")}>{izinCount > 99 ? "99+" : izinCount}</span>
-                        )}
-                      </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        ))}
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Menu utama">
+        {groups.map((group) => {
+          if (!group.items) {
+            const active = isActive(group)
+            return (
+              <Link
+                key={group.id}
+                href={group.to}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className={clsx(
+                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition",
+                  active
+                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
+                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                )}
+              >
+                <group.icon className="h-5 w-5 shrink-0" />
+                <span className="flex-1">{group.label}</span>
+              </Link>
+            )
+          }
+
+          const hasActiveChild = group.items.some(isActive)
+          const isOpen = !!openGroups[group.id]
+          const groupNotif = group.items.some((i) => i.badge) ? notif : 0
+          const groupIzin = group.items.some((i) => i.izinBadge) ? izinCount : 0
+          const panelId = `submenu-${group.id}`
+
+          return (
+            <div key={group.id} className="pt-0.5">
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id)}
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                className={clsx(
+                  "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition",
+                  hasActiveChild
+                    ? "bg-blue-50 text-blue-700"
+                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                )}
+              >
+                <group.icon className={clsx("h-5 w-5 shrink-0", hasActiveChild ? "text-blue-600" : "text-slate-500")} />
+                <span className="flex-1 truncate">{group.label}</span>
+                {!isOpen && groupIzin > 0 && (
+                  <span className="min-w-[1.25rem] rounded-full bg-amber-500 px-1.5 text-center text-[11px] font-bold leading-5 text-white">
+                    {groupIzin > 99 ? "99+" : groupIzin}
+                  </span>
+                )}
+                {!isOpen && groupNotif > 0 && (
+                  <span className="min-w-[1.25rem] rounded-full bg-red-500 px-1.5 text-center text-[11px] font-bold leading-5 text-white">
+                    {groupNotif > 99 ? "99+" : groupNotif}
+                  </span>
+                )}
+                <HiOutlineChevronDown
+                  className={clsx(
+                    "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200",
+                    isOpen && "rotate-180",
+                    hasActiveChild && "text-blue-600"
+                  )}
+                />
+              </button>
+
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.ul
+                    id={panelId}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.18, ease: "easeInOut" }}
+                    className="ml-[1.35rem] mt-1 space-y-0.5 overflow-hidden border-l border-slate-200 pl-3"
+                  >
+                    {group.items.map((item) => {
+                      const active = isActive(item)
+                      return (
+                        <li key={item.to}>
+                          <Link
+                            href={item.to}
+                            onClick={() => {
+                              if (item.to === "/absensi?tab=izin" || item.to === "/absensi") {
+                                setTimeout(() => window.dispatchEvent(new Event("absensi:tab")), 0)
+                              }
+                              onNavigate?.()
+                            }}
+                            aria-current={active ? "page" : undefined}
+                            className={clsx(
+                              "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition",
+                              active
+                                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
+                                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                            )}
+                          >
+                            <item.icon className="h-4 w-4 shrink-0" />
+                            <span className="flex-1 truncate">{item.label}</span>
+                            {item.badge && notif > 0 && (
+                              <span
+                                className={clsx(
+                                  "min-w-[1.2rem] rounded-full px-1.5 text-center text-[11px] font-bold leading-5",
+                                  active ? "bg-white text-blue-700" : "bg-red-500 text-white"
+                                )}
+                              >
+                                {notif > 99 ? "99+" : notif}
+                              </span>
+                            )}
+                            {item.izinBadge && izinCount > 0 && (
+                              <span
+                                className={clsx(
+                                  "min-w-[1.2rem] rounded-full px-1.5 text-center text-[11px] font-bold leading-5",
+                                  active ? "bg-white text-blue-700" : "bg-amber-500 text-white"
+                                )}
+                              >
+                                {izinCount > 99 ? "99+" : izinCount}
+                              </span>
+                            )}
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </motion.ul>
+                )}
+              </AnimatePresence>
+            </div>
+          )
+        })}
       </nav>
 
       <div className="space-y-1 border-t border-slate-100 p-3">

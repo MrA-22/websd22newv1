@@ -11,7 +11,6 @@ import {
   HiOutlineDocumentText,
   HiOutlineNewspaper,
   HiOutlineOfficeBuilding,
-  HiOutlinePhotograph,
   HiOutlinePlus,
   HiOutlineSparkles,
   HiOutlineUpload,
@@ -56,69 +55,84 @@ export default function AdminHome() {
   const totalEkskul = d?.total_ekskul ?? ekskul.data?.length
   const totalDokumen = d?.total_dokumen ?? dokumen.data?.length
 
-  const kelolaKonten = [
+  const kelolaGrup = [
     {
-      to: "/ekskulpanel",
-      label: "Ekstrakurikuler",
-      info: totalEkskul != null ? `${totalEkskul} kegiatan aktif` : "Kelola jadwal & pembina",
-      icon: HiOutlineSparkles,
-      warna: "bg-blue-50 text-blue-600",
+      judul: "Data & Akademik",
+      items: [
+        {
+          to: "/siswapanel",
+          label: "Data Siswa",
+          info: d?.total_siswa != null ? `${d.total_siswa} siswa terdaftar` : "Kelola data siswa",
+          icon: HiOutlineUserGroup,
+          warna: "bg-blue-50 text-blue-600",
+        },
+        {
+          to: "/absensi?tab=izin",
+          label: "Pengajuan Izin",
+          info: jumlahIzin > 0 ? `${jumlahIzin} menunggu verifikasi` : "Tidak ada yang menunggu",
+          icon: HiOutlineDocumentText,
+          warna: jumlahIzin > 0 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600",
+        },
+        {
+          to: "/importsiswa",
+          label: "Import Excel / CSV",
+          info: "Impor siswa, guru & nilai",
+          icon: HiOutlineUpload,
+          warna: "bg-indigo-50 text-indigo-600",
+        },
+      ],
     },
     {
-      to: "/dokumenpanel",
-      label: "Pusat Unduhan",
-      info: totalDokumen != null ? `${totalDokumen} dokumen tersedia` : "Upload PDF & panduan",
-      icon: HiOutlineDocumentDownload,
-      warna: "bg-emerald-50 text-emerald-600",
+      judul: "Konten Website",
+      items: [
+        {
+          to: "/artikelpanel",
+          label: "Artikel & Berita",
+          info: d?.total_artikel != null ? `${d.total_artikel} artikel terbit` : "Berita & informasi sekolah",
+          icon: HiOutlineNewspaper,
+          warna: "bg-emerald-50 text-emerald-600",
+        },
+        {
+          to: "/ekskulpanel",
+          label: "Ekstrakurikuler",
+          info: totalEkskul != null ? `${totalEkskul} kegiatan aktif` : "Kelola jadwal & pembina",
+          icon: HiOutlineSparkles,
+          warna: "bg-blue-50 text-blue-600",
+        },
+        {
+          to: "/dokumenpanel",
+          label: "Pusat Unduhan",
+          info: totalDokumen != null ? `${totalDokumen} dokumen tersedia` : "Upload PDF & panduan",
+          icon: HiOutlineDocumentDownload,
+          warna: "bg-emerald-50 text-emerald-600",
+        },
+      ],
     },
     {
-      to: "/profilpanel",
-      label: "Sambutan & Profil",
-      info: "Sambutan kepsek, visi, fasilitas",
-      icon: HiOutlineAcademicCap,
-      warna: "bg-indigo-50 text-indigo-600",
-    },
-    {
-      to: "/ppdbpanel",
-      label: "PPDB Online",
-      info: d?.ppdb_menunggu != null ? `${d.ppdb_menunggu} pendaftar menunggu` : "Kelola pendaftar baru",
-      icon: HiOutlineClipboardList,
-      warna: "bg-amber-50 text-amber-600",
-    },
-    {
-      to: "/albumpanel",
-      label: "Album Galeri",
-      info: "Dokumentasi kegiatan sekolah",
-      icon: HiOutlinePhotograph,
-      warna: "bg-blue-50 text-blue-600",
-    },
-    {
-      to: "/kegiatanpanel",
-      label: "Kalender Kegiatan",
-      info: "Agenda terdekat & jadwal libur",
-      icon: HiOutlineCalendar,
-      warna: "bg-indigo-50 text-indigo-600",
-    },
-    {
-      to: "/absensi?tab=izin",
-      label: "Pengajuan Izin",
-      info: jumlahIzin > 0 ? `${jumlahIzin} menunggu verifikasi` : "Tidak ada yang menunggu",
-      icon: HiOutlineDocumentText,
-      warna: jumlahIzin > 0 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600",
-    },
-    {
-      to: "/importsiswa",
-      label: "Import Excel / CSV",
-      info: "Impor siswa, guru & nilai",
-      icon: HiOutlineUpload,
-      warna: "bg-blue-50 text-blue-600",
-    },
-    {
-      to: "/artikelpanel",
-      label: "Artikel & Berita",
-      info: d?.total_artikel != null ? `${d.total_artikel} artikel terbit` : "Berita & informasi sekolah",
-      icon: HiOutlineNewspaper,
-      warna: "bg-emerald-50 text-emerald-600",
+      judul: "Profil & Layanan",
+      items: [
+        {
+          to: "/profilpanel",
+          label: "Sambutan & Profil",
+          info: "Sambutan kepsek, visi, fasilitas",
+          icon: HiOutlineAcademicCap,
+          warna: "bg-indigo-50 text-indigo-600",
+        },
+        {
+          to: "/kegiatanpanel",
+          label: "Kalender Kegiatan",
+          info: "Agenda terdekat & jadwal libur",
+          icon: HiOutlineCalendar,
+          warna: "bg-blue-50 text-blue-600",
+        },
+        {
+          to: "/ppdbpanel",
+          label: "PPDB Online",
+          info: d?.ppdb_menunggu != null ? `${d.ppdb_menunggu} pendaftar menunggu` : "Kelola pendaftar baru",
+          icon: HiOutlineClipboardList,
+          warna: "bg-amber-50 text-amber-600",
+        },
+      ],
     },
   ]
 
@@ -188,26 +202,32 @@ export default function AdminHome() {
         </div>
       )}
 
-      {/* ===== AKSES CEPAT KONTEN & LAYANAN WEBSITE ===== */}
-      <section className="mt-6" aria-label="Kelola konten website">
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-500">
-          Kelola Konten &amp; Layanan Publik
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {kelolaKonten.map((item) => (
-            <Link key={item.to} href={item.to}>
-              <Card className="flex h-full items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:shadow-lift">
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${item.warna}`}>
-                  <item.icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-900">{item.label}</p>
-                  <p className="truncate text-xs text-slate-500">{item.info}</p>
-                </div>
-              </Card>
-            </Link>
-          ))}
-        </div>
+      {/* ===== AKSES CEPAT TERKELOMPOK ===== */}
+      <section className="mt-6 grid gap-4 lg:grid-cols-3" aria-label="Pintasan panel admin">
+        {kelolaGrup.map((grup) => (
+          <Card key={grup.judul} className="p-4">
+            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
+              {grup.judul}
+            </h2>
+            <div className="space-y-2">
+              {grup.items.map((item) => (
+                <Link
+                  key={item.to}
+                  href={item.to}
+                  className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-slate-50"
+                >
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.warna}`}>
+                    <item.icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-900">{item.label}</p>
+                    <p className="truncate text-xs text-slate-500">{item.info}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </Card>
+        ))}
       </section>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-5">
